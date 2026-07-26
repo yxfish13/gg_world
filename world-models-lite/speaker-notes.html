@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>世界模型 · 精简版讲稿与背景知识</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root { --g-blue:#4285F4; --g-red:#EA4335; --g-yellow:#FBBC05; --g-green:#34A853; --ink:#202124; --gray:#5f6368; --line:#dadce0; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:'Outfit','Noto Sans SC',sans-serif; color:var(--ink); background:#f8f9fa; line-height:1.75; }
+.wrap { max-width:920px; margin:0 auto; padding:48px 28px 80px; }
+header.top { border-bottom:4px solid transparent; border-image:linear-gradient(90deg,var(--g-blue),var(--g-red),var(--g-yellow),var(--g-green)) 1; padding-bottom:22px; margin-bottom:30px; }
+header.top .kicker { font-size:14px; letter-spacing:.14em; color:var(--gray); font-weight:700; }
+h1 { font-size:30px; font-weight:900; margin:8px 0 6px; }
+header.top .meta { color:var(--gray); font-size:15px; }
+h2 { font-size:22px; font-weight:800; margin:44px 0 14px; padding-left:12px; border-left:6px solid var(--g-blue); }
+.card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:22px 26px; margin:18px 0; box-shadow:0 1px 4px rgba(0,0,0,.05); break-inside:avoid; }
+.card h3 { font-size:19px; font-weight:800; margin:0 0 12px; display:flex; align-items:center; gap:10px; }
+.badge { color:#fff; font-size:13px; font-weight:800; border-radius:999px; padding:3px 12px; letter-spacing:.03em; flex:none; }
+blockquote { margin:12px 0; padding:12px 18px; background:#E8F0FE; border-left:5px solid var(--g-blue); border-radius:0 10px 10px 0; font-size:15.5px; }
+p, li { font-size:15.5px; }
+ul, ol { padding-left:22px; margin:10px 0; }
+li { margin:6px 0; }
+code { background:#f1f3f4; border-radius:5px; padding:1px 6px; font-size:14px; }
+table { width:100%; border-collapse:collapse; margin:14px 0; font-size:14.5px; background:#fff; }
+th { text-align:left; border-bottom:2.5px solid var(--ink); padding:8px 10px; }
+td { border-bottom:1px solid var(--line); padding:7px 10px; }
+b { color:#174ea6; }
+blockquote b { color:#0b3d91; }
+@media print {
+  body { background:#fff; }
+  .wrap { max-width:100%; padding:0; }
+  .card { box-shadow:none; page-break-inside:avoid; }
+  h2 { page-break-after:avoid; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div class="kicker">WORLD MODELS · SPEAKER NOTES</div>
+  <h1>世界模型 · 精简版讲稿与背景知识</h1>
+  <div class="meta">配套 23 页幻灯片（index.html） · 20 分钟 + 10 分钟讨论 · 内容取材自硅谷101《全面解析世界模型》</div>
+</header>
+<h1>世界模型 · 精简版 TechTalk 讲稿（23 页）</h1>
+<blockquote>配套 <code>world-models-lite/index.html</code>。场次：<b>20 分钟正片 + 10 分钟讨论</b>。<br>幻灯片刻意做成「少字多图」——页面只放结论和记忆点，<b>内容全在这份讲稿里</b>。行文结构完全跟随硅谷101《全面解析世界模型》（36kr），讲的时候按文章的叙事线走即可。</blockquote>
+<h2>总述</h2>
+<p>这场分享回答三个问题：<b>世界模型是什么</b>（一个 80 年历史的想法：在脑内先模拟、再行动）；<b>行业里五花八门的"世界模型"怎么分类</b>（用文章的三层结构：思想层 / 表现层 / 目的层）；<b>它为什么重要、风险是什么</b>。</p>
+<p>主线记忆点只有三个，讲的时候反复回扣：</p>
+<ol>
+<li><b>三大特质</b>：表示世界 + 预测未来 + 规划行动（第 5 页，全场的标尺）；</li>
+<li><b>三层地图</b>：思想层（范式）→ 表现层（世界生成：视频 / 3D）→ 目的层（智能体训练：SIMA / JEPA）（第 10 页，全场的目录）；</li>
+<li><b>共同逻辑</b>：把试错从现实搬进模拟——在模拟里失败是免费的（第 11、20 页）。</li>
+</ol>
+<p>两个互动 Demo 把两个关键难题变成体感：Demo 1（第 9 页）= 自回归预测误差滚雪球；Demo 2（第 19 页）= 脑内地图不完整时「撞墙 → 修正模型 → 重规划」，即 sim-to-real gap。</p>
+<h2>时间分配表（20 分钟正片）</h2>
+<table>
+<tr><th>时间</th><th>页码</th><th>标题</th><th>时长</th></tr>
+<tr><td>0:00–0:30</td><td>P1</td><td>封面</td><td>30s</td></tr>
+<tr><td>0:30–1:15</td><td>P2</td><td>今天的 AI，无所不能？</td><td>45s</td></tr>
+<tr><td>1:15–2:00</td><td>P3</td><td>你怎么知道杯子会掉？</td><td>45s</td></tr>
+<tr><td>2:00–3:00</td><td>P4</td><td>同一个想法，出现了八十年</td><td>60s</td></tr>
+<tr><td>3:00–4:00</td><td>P5</td><td>三大特质 ⭐</td><td>60s</td></tr>
+<tr><td>4:00–5:00</td><td>P6</td><td>和 LLM 差在哪</td><td>60s</td></tr>
+<tr><td>5:00–6:00</td><td>P7</td><td>LLM 撞墙了吗</td><td>60s</td></tr>
+<tr><td>6:00–6:40</td><td>P8</td><td>为什么是现在</td><td>40s</td></tr>
+<tr><td>6:40–8:10</td><td>P9</td><td>Demo 1：误差滚雪球</td><td>90s</td></tr>
+<tr><td>8:10–9:10</td><td>P10</td><td>三层地图 ⭐</td><td>60s</td></tr>
+<tr><td>9:10–9:55</td><td>P11</td><td>为什么先生成世界</td><td>45s</td></tr>
+<tr><td>9:55–10:45</td><td>P12</td><td>Sora：播放一个世界</td><td>50s</td></tr>
+<tr><td>10:45–11:35</td><td>P13</td><td>Genie 3：走进一个世界</td><td>50s</td></tr>
+<tr><td>11:35–12:25</td><td>P14</td><td>只画出了一层皮</td><td>50s</td></tr>
+<tr><td>12:25–13:20</td><td>P15</td><td>Marble：把世界建出来</td><td>55s</td></tr>
+<tr><td>13:20–13:50</td><td>P16</td><td>转场：真正的目标是行动</td><td>30s</td></tr>
+<tr><td>13:50–14:40</td><td>P17</td><td>SIMA 2：虚拟世界练级</td><td>50s</td></tr>
+<tr><td>14:40–15:40</td><td>P18</td><td>JEPA：不画世界学结构</td><td>60s</td></tr>
+<tr><td>15:40–17:10</td><td>P19</td><td>Demo 2：sim-to-real gap</td><td>90s</td></tr>
+<tr><td>17:10–18:10</td><td>P20</td><td>五个行业</td><td>60s</td></tr>
+<tr><td>18:10–18:55</td><td>P21</td><td>风险</td><td>45s</td></tr>
+<tr><td>18:55–19:40</td><td>P22</td><td>结语：表层→深层智能</td><td>40s</td></tr>
+<tr><td>19:40–20:00</td><td>P23</td><td>Q&amp;A 过渡</td><td>20s</td></tr>
+</table>
+<h2>逐页讲稿</h2>
+<section class="card"><h3><span class="badge" style="background:#4285F4">P1</span>封面</h3>
+<p><b>口播建议（30 秒）</b></p>
+<blockquote>大家好，今天花 20 分钟跟大家聊聊「世界模型」。这个词最近特别热——OpenAI、谷歌、LeCun、李飞飞全在做，但每家做的东西看起来完全不一样。这次分享的内容主要取材自硅谷101一篇很好的深度长文《全面解析世界模型》，我把它压缩成 20 分钟，帮大家把这个概念彻底理顺。中间有两个可以现场玩的小 Demo。</blockquote>
+<p><b>背景知识</b></p>
+<ul>
+<li>原文：硅谷101《全面解析世界模型：定义、路线、实践与AGI的更近一步》，36kr 发布，同名视频在 B站。团队做了几个月的研究和采访，受访者包括 Meta 的 Yiqi Zhao、Meshy CEO 胡渊鸣、UC Davis 陈羽北等。</li>
+</ul>
+</section>
+<section class="card"><h3><span class="badge" style="background:#EA4335">P2</span>今天的 AI，无所不能？</h3>
+<p><b>口播建议（45 秒）</b></p>
+<blockquote>先从一个反差开始。今天的 AI 看起来无所不能：写深奥的论文、写复杂的代码、画顶级的画、做以假乱真的视频。但它有一块能力几乎是空白的：它不理解物理世界，不会预测下一秒会发生什么，更不会基于预测去行动。你可以让它写一篇关于开门的论文，但你没法让它真的推开一扇门。为了补上这块空白，各家大公司和顶尖学者罕见地押注了同一个方向——世界模型。这就是今天的主角。</blockquote>
+<p><b>背景知识</b></p>
+<ul>
+<li>这是文章的开篇论点。「会说 ≠ 会做」的差距在学术上叫 Moravec 悖论（第 7 页会正式引出）：对人类难的高智力任务（下棋、微积分）AI 很容易，对人类容易的直觉感知和运动控制 AI 反而极难。</li>
+</ul>
+<p><b>可能被问到</b></p>
+<ul>
+<li><b>Q：AI 不是已经能控制机械臂了吗？</b> A：能，但绝大多数是「被编程好的动作」或窄场景训练的策略，换个环境就失能——这正是第 20 页机器人部分要讲的痛点。</li>
+</ul>
+</section>
+<section class="card"><h3><span class="badge" style="background:#FBBC05">P3</span>你怎么知道杯子会掉？</h3>
+<p><b>口播建议（45 秒）</b></p>
+<blockquote>世界模型到底是什么？从一个再简单不过的问题开始：一杯水放在桌边，你为什么知道它可能会掉下去？你没有真的把它推下去做过实验。科学家的答案是：从很小的时候起，我们脑子里就构建了一个「世界怎么运作」的模型，能预判下一秒、能想象「如果我这么做会怎样」。1943 年 Kenneth Craik 就提出：人在对现实做出反应之前，会先在大脑里构建一个「小规模的世界模型」，用它模拟可能的过程，再选择行动。认知科学管这个叫「心智模型」。所以世界模型不是新概念——它是想给 AI 装上人脑里这个看不见的小世界。</blockquote>
+<p><b>背景知识</b></p>
+<ul>
+<li>Kenneth Craik《解释的本质》（The Nature of Explanation, 1943），提出「small-scale model of the world」。</li>
+<li>更多人脑例子备用：接球时手先到位（预测轨迹）、倒车入库前脑内预演车尾轨迹、下棋时推演「我走这步他会怎么应」。</li>
+</ul>
+</section>
+<section class="card"><h3><span class="badge" style="background:#34A853">P4</span>同一个想法，出现了八十年</h3>
+<p><b>口播建议（60 秒）</b></p>
+<blockquote>这个想法在 AI 领域反复出现了八十年，三个里程碑。1943 年，心智模型，刚才讲了。1991 年，强化学习之父 Sutton 提出 Dyna 架构，第一次明确说：智能体在学怎么行动的同时，也要学一个 model of the world——「世界模型」第一次成为智能体的一项基础能力。第三个里程碑是 2018 年，Google Brain 的 David Ha 和深度学习教父 Schmidhuber 发表了论文，名字就叫《World Models》，给出了一个特别简洁的框架：V 视觉负责把画面压缩成状态，M 记忆负责预测下一步，C 控制负责在想象里选动作。下面这张图就是那篇论文的 demo：AI 在完全由自己想象出来的赛车世界里训练，一次真实游戏都没玩过，回到现实照样能开——「在梦里学会开车」。</blockquote>
+<p><b>背景知识</b></p>
+<ul>
+<li>Dyna：Sutton, Precup &amp; Singh《An Integrated Architecture for Learning, Planning, and Reacting》(1991)。同一思想在机器人领域叫 Forward Model，在工业控制领域叫 MPC（模型预测控制）——名字不同，共享同一个假设：<b>好决策不是因为反应快，而是因为能在行动前先「看到未来」</b>。</li>
+<li>2018 论文的乒乓球式解释（文章原文的例子）：V 把上百万像素压成几十个数字的编码；M 是「内心的物理引擎」，预测「这样做会发生什么」；C 在 M 创造的梦境里练到最优，现实中只执行一次。</li>
+</ul>
+<p><b>可能被问到</b></p>
+<ul>
+<li><b>Q：2018 到现在中间发生了什么？</b> A：世界模型一直偏理论，直到深度学习+多模态成熟。2024 Sora 让「视频生成=世界模拟」出圈，2025-2026 Genie 3、V-JEPA 2、Marble 全面爆发（第 8 页讲为什么是现在）。</li>
+</ul>
+</section>
+<section class="card"><h3><span class="badge" style="background:#4285F4">P5</span>三大特质 ⭐</h3>
+<p><b>口播建议（60 秒，放慢）</b></p>
+<blockquote>综合这八十年的研究，学界普遍认为世界模型应该有三大特质，这一页是全场的标尺，后面每一个产品都拿它来量。第一，表示世界：理解环境里有什么、物体在哪、彼此什么关系。第二，预测未来：如果我推一下杯子、打开一扇门，世界会发生什么变化——包括反事实的「如果……会怎样」。第三，规划行动：能预测之后，我该怎么做。Meta 的 Yiqi Zhao 有个很形象的说法：它像一个缩小的平行宇宙——因为能预测，就能推演未来，就能做决策。记住这三条，后面看各家产品就不会晕。</blockquote>
+<p><b>背景知识</b></p>
+<ul>
+<li>三特质与 2018 论文 V/M/C 的对应：表示↔V、预测↔M、规划↔C。</li>
+<li>Yiqi Zhao 原话（文章）：「把世界抽象到一个潜在的、被压缩过的空间里……相当于一个模拟系统，有点像一个缩小的平行宇宙。」</li>
+</ul>
+<p><b>可能被问到</b></p>
+<ul>
+<li><b>Q：三条都要满足才算世界模型吗？</b> A：这是光谱不是门槛。市面上大多数产品只做到其中一两条——这正是第 10 页三层地图要解决的分类问题。</li>
+</ul>
+</section>
+<section class="card"><h3><span class="badge" style="background:#EA4335">P6</span>和 LLM 差在哪</h3>
+<p><b>口播建议（60 秒）</b></p>
+<blockquote>大家最容易混淆的问题：这和我们天天用的大语言模型有什么区别？四行看完。预测什么：LLM 预测下一个词，语言维度上最合理的序列；世界模型预测下一秒的世界——下一帧画面、下一次状态变化。吃什么数据：LLM 主要吃静态文本；世界模型吃视频、传感器反馈、动作的结果，动态的、带时序的。像什么：LLM 像一个知识容器，通过语言间接理解世界——你问它杯子会不会掉，它说会，因为无数文本里出现过这个答案；世界模型像一个模拟器，不仅能看见，还能预测、能干预。所以适用场景也不同：LLM 适合对话写作问答，世界模型适合机器人、自动驾驶、决策系统——那些必须进入真实世界的任务。李飞飞总结得最狠：LLM 的基本单元是词库，世界模型的基本单元是像素或体素。</blockquote>
+<p><b>背景知识</b></p>
+<ul>
+<li>「知识容器 vs 模拟器」的具体化：LLM 知道「杯子会碎」这个事实；世界模型能推演「这只杯子以这个角度掉在这块地板上会怎么碎」。</li>
+<li>李飞飞在采访里的另一句（文章引用）：「一种是关于表达，另一种是关于观察和行动，它们本质上是截然不同的模态。」</li>
+</ul>
+<p><b>可能被问到</b></p>
+<ul>
+<li><b>Q：LLM 也是根据前文预测后文，我看视频模型也是预测下一帧，这不是一回事吗？</b> A：打法确实同源（第 12 页会正面讲），但差三件事：状态空间不同（词表 vs 物理状态）、是否接受动作条件（世界模型要能回答「如果我往左打方向盘呢」）、输出是否接决策。</li>
+<li><b>Q：LLM + 思维链算不算在「脑内模拟」？</b> A：算符号级的粗粒度模拟，研究也发现 LLM 内部会涌现隐式世界表示（只训棋谱的模型内部自发形成棋盘状态）。但精度不够（说不出轨迹）、长链会漂移、没接传感器——说得对 ≠ 做得到。</li>
+</ul>
+</section>
+<section class="card"><h3><span class="badge" style="background:#FBBC05">P7</span>LLM 撞墙了吗</h3>
+<p><b>口播建议（60 秒）</b></p>
+<blockquote>那为什么现在突然要搞世界模型，是 LLM 走不动了吗？这个问题学界吵得很凶。最旗帜鲜明的是 LeCun——图灵奖得主、深度学习先驱，65 岁离开 Meta 创办了自己的公司，就为了做世界模型。他的原话：你不可能靠「把世界 token 化」来实现通用智能，这根本不可能。他甚至放话：再过五年就没人用 GPT 这类大语言模型了。强化学习之父 Sutton 也持类似观点。当然这是一派之言，没有定论。但行业确实形成了三个越来越强的共识：第一，单纯堆规模的性价比在快速下降；第二，AI 需要更直接地接触真实世界——语言世界太干净了，给不了现实里那种混乱的因果经验；第三，也是最重要的：世界模型和 LLM 大概率是互补关系，不是谁取代谁——是给 LLM 补上「现实世界」这一维。</blockquote>
+<p><b>背景知识</b></p>
+<ul>
+<li>LeCun 的公司：AMI（Advanced Machine Intelligence），巴黎。他的完整论点基于 Moravec 悖论：AI 轻松做人类难的事（下棋、微积分），却做不了人类和动物轻松做的事（直觉感知、运动）——他认为悖论至今未解，说明路线错了。他还说最乐观 5-10 年机器智能才勉强接近一只狗。</li>
+<li>Sutton 原话（文章）：「大语言模型试图在没有目标、也没有好坏评价标准的情况下运作，一开始就走错了方向。」</li>
+<li>陈羽北（UC Davis）的互补论（文章）：世界模型可以看作「大号的 GPT」，包含感知和控制；如果预训练在这里也成功，未来所有机器人和智能体都能用预训练+后训练的方式生产。</li>
+</ul>
+<p><b>可能被问到</b></p>
+<ul>
+<li><b>Q：你自己信哪边？</b> A：建议持「互补」立场：LLM 在符号世界的能力是实打实的，世界模型补的是感知和行动。理想架构可能是两者融合——业界已经在把世界模型嵌进多模态智能体里。</li>
+</ul>
+</section>
+<section class="card"><h3><span class="badge" style="background:#34A853">P8</span>为什么是现在</h3>
+<p><b>口播建议（40 秒）</b></p>
+<blockquote>世界模型是上个世纪的概念，为什么现在才火？一推一拉。推力：LLM 的天花板显现，但人们对 AI 进入现实生活的期待越来越高。拉力：多模态时代到了——训练世界模型需要海量视频、多模态传感器数据、大规模视频模型和足够的算力，这些条件直到最近几年才凑齐。我们第一次「训得起」真正的世界模型。于是它顺理成章成了下一轮 AI 竞赛的核心舞台。</blockquote>
+<p><b>可能被问到</b></p>
+<ul>
+<li><b>Q：需要多少算力？</b> A：分档看：推理端已有单卡可跑的小模型；Genie 3 级别的实时生成是大厂专属；个人入门可以玩 2018 年论文的网页 demo（worldmodels.github.io）。</li>
+</ul>
+</section>
+<section class="card"><h3><span class="badge" style="background:#4285F4">P9</span>Demo 1：误差会滚雪球</h3>
+<p><b>口播建议（90 秒，边玩边讲）</b></p>
+<blockquote>讲路线之前，先体感一下「预测世界」到底有多难。绿球是真实物理，红球是一个「世界模型」在逐步预测同一个球——每一步只带千分之三的误差。大家看，前两秒几乎重合，然后……越差越远，最后完全是两个世界。这就是世界模型的头号工程难题：它和 LLM 一样是自回归的，这一步的输出是下一步的输入，误差不是相加，是复利。把滑块拉到 1‰ 也一样，只是慢一点。所以后面讲到 Genie 3 时，大家要意识到「几分钟内世界不崩」是一个多硬核的成就；讲到 JEPA 时也会明白，为什么有人干脆不预测像素、只预测抽象状态——预测的维度越少，误差滚雪球滚得越慢。</blockquote>
+<p><b>背景知识</b></p>
+<ul>
+<li>术语：长时程一致性（long-horizon consistency）、误差累积（compounding error）。</li>
+<li>操作：「单步误差」滑块调误差大小；「重新开始」重置。讲完记得把误差调回 3‰。</li>
+</ul>
+</section>
+<section class="card"><h3><span class="badge" style="background:#EA4335">P10</span>三层地图 ⭐</h3>
+<p><b>口播建议（60 秒，放慢）</b></p>
+<blockquote>现在进入正题：行业里视频生成、3D 生成、机器人、智能体全都自称世界模型，它们在做同一件事吗？文章给了一个特别好用的分类框架，来自 Meta 的 Yiqi Zhao，把整个领域拆成三层。最底下是思想层：抽象、预测、规划这个范式本身——它不可见，但决定一切，就是我们前面讲的三大特质。中间是表现层：世界模型的表现形式，也就是「世界生成」——把世界生成出来给人和 AI 看，Sora、Genie、Marble 都在这层，这是现在最热闹的地方。最上面是目的层：智能体训练——让 AI 最终能在世界里行动、做任务、做决策，这才是最终目的。接下来就按这张图走：先看表现层怎么生成世界，再看目的层怎么用世界。</blockquote>
+<p><b>背景知识</b></p>
+<ul>
+<li>Yiqi 的原始表述（文章）：底层 = Latent MDP + Learned Dynamics + Simulator，抽象不可见；要让人和 AI「看到」需要生成，所以表现层在其上；生成完了智能体要住进去、和世界互相影响，就是目的层。</li>
+<li>讲给后端同学的类比：思想层 ≈ 架构范式（如「事件驱动」），表现层 ≈ 具体实现/渲染层，目的层 ≈ 业务价值层。</li>
+</ul>
+<p><b>可能被问到</b></p>
+<ul>
+<li><b>Q：为什么大家一提世界模型就想到视频生成？</b> A：因为表现层「看得见」、能直接商业化，媒体曝光全在这层；思想层不可见，目的层还早——热闹和重要不是一回事。</li>
+</ul>
+</section>
+<section class="card"><h3><span class="badge" style="background:#FBBC05">P11</span>为什么先生成世界</h3>
+<p><b>口播建议（45 秒）</b></p>
+<blockquote>为什么第一步是生成世界，而不是直接让 AI 推理或行动？两个理由。第一，理解世界的本质，是理解世界如何随时间和行为变化——物体怎么动、光线怎么变。能生成一个连续变化的世界，是「我懂规律」最直接的证据。第二，一个强大的世界生成模型，就是给智能体的免费练兵场：训练机器人倒咖啡，不用真的打碎几千个杯子；地震、火灾、车祸这些危险的边缘场景，也能在虚拟世界里随便排练。生成这件事上有两条路线：视频生成，把世界「画」出来；3D 生成，把世界「建」出来。一个一个看。</blockquote>
+</section>
+<section class="card"><h3><span class="badge" style="background:#34A853">P12</span>Sora：播放一个世界</h3>
+<p><b>口播建议（50 秒）</b></p>
+<blockquote>视频生成是最出圈的一条路。OpenAI 发布 Sora 时直接给它定义成「世界模拟器」：把视频切成时空小块去大规模训练，结果发现光线在材质上的变化、物体受力后的移动，这些规律模型好像真的「懂」了——而且是随规模自己涌现出来的。它和 LLM 是同一种打法：LLM 学文本预测下一个词，它学海量视频预测下一帧，都是规模驱动。区别在于：视频数据里天然带着运动、加速度、重力，所以它比文字更直接地看到了世界怎么运作。同一赛道还有谷歌 Veo、可灵、Seedance。优点很明显：数据好拿（互联网全是视频）、结果看得见、马上能商业化。</blockquote>
+<p><b>背景知识</b></p>
+<ul>
+<li>Sora 的技术底子：时空 patch + 扩散 Transformer（DiT）。「涌现」指物体恒存性、遮挡关系、碰撞反应等没有被显式编程，随规模出现。</li>
+</ul>
+</section>
+<section class="card"><h3><span class="badge" style="background:#4285F4">P13</span>Genie 3：走进一个世界</h3>
+<p><b>口播建议（50 秒）</b></p>
+<blockquote>如果说 Sora 是「播放」一个世界，谷歌的 Genie 3 就是让你「走进」这个世界。你给一句话或一张图，它实时生成一个可以用方向键漫游的虚拟环境——注意，没有游戏引擎、没有物理代码，每一帧都是神经网络当场算出来的。它的两个核心突破是实时交互和长时一致性：你在黑板上写了字，走到别处再回来，字还在。这说明模型不只是在预测下一帧，它已经在内部记住了世界的状态。今年 1 月谷歌把它产品化成 Project Genie：Gemini 出逻辑、Nano Banana Pro 出画面、Genie 3 把静态设计「激活」成能玩的 3D 世界——一句话变出一个小游戏。世界模型第一次从论文走进了人人可玩的产品。</blockquote>
+<p><b>背景知识</b></p>
+<ul>
+<li>Genie 3 规格：720p / 24fps 实时，数分钟级交互记忆；Project Genie 有 60 秒强一致性记忆，支持对同一世界「重新混剪」，跑在 TPU v5 上。</li>
+<li>意义（文章原话概括）：从「电影式生成」走向「游戏式模拟」，更接近智能体将来要用的环境。</li>
+</ul>
+</section>
+<section class="card"><h3><span class="badge" style="background:#EA4335">P14</span>只画出了一层皮</h3>
+<p><b>口播建议（50 秒）</b></p>
+<blockquote>但视频路线有个根本局限：它的输出是显式的，理解却是隐式的。你让 Sora 生成一辆车的行驶视频，造型光影都很逼真，但你问它：这辆车长宽高多少？被挡住的轮胎在哪？它答不上来——因为它没有建立 3D 的几何模型，它学的只是像素组合的概率分布，所有「理解」都藏在权重里，没法直接读出来，也没法直接移植给机器人用。右边这张图是实证研究 phyworld 的结果：在训练分布内，视频模型的预测很贴合物理定律；一出分布，就系统性跑偏——更像模式匹配，而不是掌握了定律。一句话：视频生成画出了世界的一层皮，但还缺一副有血有肉的骨架。</blockquote>
+<p><b>可能被问到</b></p>
+<ul>
+<li><b>Q：继续堆规模能解决吗？</b> A：这正是像素派 vs 结构派的争论核心，没有定论。规模确实持续改善物理真实感（Sora 2 能生成投篮不中弹框而出），但 phyworld 显示分布外泛化没有随规模自动解决。</li>
+</ul>
+</section>
+<section class="card"><h3><span class="badge" style="background:#FBBC05">P15</span>Marble：把世界建出来</h3>
+<p><b>口播建议（55 秒）</b></p>
+<blockquote>怎么补骨架？李飞飞的答案是 3D 生成，她叫它空间智能。她的 World Labs 走的路线和视频完全不同：不是把世界画出来，而是把世界建出来。最新的产品叫 Marble：给一句话、一张照片，它用高斯泼溅技术重建出完整的 3D 场景。同样问它车的长宽高——它能回答长 4.5 米宽 1.8 米，还能给你导出 3D 网格文件。这就是显式结构的力量：模型知道每个物体的具体位置，物理引擎可以直接接手，碰撞、遮挡、施力都严格正确。为什么李飞飞死磕 3D？她的逻辑很简单：真实世界就是 3D 的，AI 必须理解空间才能理解世界。代价也很实在：3D 数据比视频稀缺得多——要靠 LiDAR、结构光扫描去采，贵且慢；算力需求也大。但市场很买账：World Labs 一年半估值翻了 5 倍，到 50 亿美元。</blockquote>
+<p><b>背景知识</b></p>
+<ul>
+<li>高斯泼溅（Gaussian Splatting）：用大量各向异性高斯球表示场景，实时渲染质量高——一句话解释「一种能快速渲染的 3D 表示」即可。</li>
+<li>3D 的三大难（文章）：数据稀缺（采集设备贵、标注成本比 2D 高一个量级）、几何难建（要封闭、无穿模，柔体流体更难）、算力大（3D 渲染+物理模拟远超 2D）。</li>
+<li>Meshy 胡渊鸣的工程细节（备用）：3D 不能直接用 1024³ 的分辨率表示，先生成低分辨率再局部上采样，把算力集中在关心的区域。</li>
+</ul>
+</section>
+<section class="card"><h3><span class="badge" style="background:#34A853">P16</span>转场：真正的目标是行动</h3>
+<p><b>口播建议（30 秒）</b></p>
+<blockquote>到这里我们讲的都是怎么把世界生成出来。但记住三层地图：生成只是表现层，是入口。世界模型的真正目标不是生成一个世界，而是让 AI 在这个世界里做事——从「世界长什么样」走向「我能在里面做什么」。目的层有两条路线：一条把生成的世界当训练场，一条更激进——干脆不生成世界。</blockquote>
+</section>
+<section class="card"><h3><span class="badge" style="background:#4285F4">P17</span>SIMA 2：虚拟世界练级</h3>
+<p><b>口播建议（50 秒）</b></p>
+<blockquote>第一条路：既然现实太贵、太慢、太危险，那就让 AI 在虚拟世界里练。DeepMind 的 SIMA 就是把 AI 丢进一堆不同的游戏里「练级」——探索、犯错、总结，学一套能迁移的行动能力。游戏一直是 AI 的摇篮，从 Atari 到星际争霸都是。最新的 SIMA 2 有两个看点：一是把 Gemini 嵌进去当大脑，能理解复杂抽象的任务、自己规划；二是第一次用 Genie 3 生成的世界来训练——两条路线在这里闭环了：一个模型负责无限生成世界，另一个模型在里面学习行动。它在从没见过的环境里也能认方向、理解指令、完成任务——这种泛化能力，就是将来迁移到真实机器人的底子。</blockquote>
+<p><b>背景知识</b></p>
+<ul>
+<li>SIMA = Scalable Instructable Multiworld Agent。DeepMind 游戏 AI 谱系：Atari DQN（2013）→ AlphaStar（星际争霸 II 世界前 0.2%）→ SIMA。</li>
+</ul>
+</section>
+<section class="card"><h3><span class="badge" style="background:#EA4335">P18</span>JEPA：不画世界，学结构</h3>
+<p><b>口播建议（60 秒）</b></p>
+<blockquote>第二条路是 LeCun 的：要行动，为什么非得先生成一个世界？在他看来，生成式模型有个通病：花大量算力去画细节，却未必真的理解结构。人学走路只需要知道地面在哪、障碍在哪、下一步往哪迈——不需要在脑子里渲染每一片树叶。这就是 JEPA，联合嵌入预测架构：不预测像素，把世界压缩成抽象表示，在这个抽象空间里预测未来。推一下球，视频模型要算下一帧里球的位置、阴影、光照、反射；JEPA 只关心球往哪滚、会不会撞到东西。它学的是未来的结构，不是未来的画面。好处：便宜一个量级、更容易抓住因果、输出恰好是机器人需要的「可操作」抽象。短板也致命：学到的东西藏在潜空间里，看不见、难评估、没有统一的 benchmark——所以至今不是主流。但 LeCun 为它离开 Meta 全力押注，Meta 也已经发了 I-JEPA 和 V-JEPA 两代。</blockquote>
+<p><b>背景知识</b></p>
+<ul>
+<li>JEPA 三件套：Encoder 把视觉/动作压成表征 → Predictor 预测表征的未来变化 → 与真实未来的编码对齐。</li>
+<li>V-JEPA 2 的数字（图注）：100 万小时视频自监督预训练，只用 62 小时机器人数据就能在陌生环境零样本抓取。</li>
+<li>文章的评价：「JEPA 更像世界模型的前额叶原型——方向很可能是对的，但距离成熟落地还有距离。」</li>
+</ul>
+<p><b>可能被问到</b></p>
+<ul>
+<li><b>Q：JEPA 和视频生成能结合吗？</b> A：不冲突。业界趋势是混合：用生成模型当练兵场和数据工厂，用潜空间模型做决策核心。</li>
+</ul>
+</section>
+<section class="card"><h3><span class="badge" style="background:#FBBC05">P19</span>Demo 2：sim-to-real gap</h3>
+<p><b>口播建议（90 秒，边玩边讲）</b></p>
+<blockquote>第二个 Demo，体感另一个关键难题。机器人要从起点走到旗子那里。它脑内有一张地图——但只装了真实世界一半的墙：灰色是它知道的，红色虚线框是它不知道的盲区。点「想象→行动」：它先在脑内规划一条路（蓝色虚线），然后照着走。走着走着——撞墙了，红叉。撞上的是脑内没有的墙。注意它接下来的动作：把这堵墙记进脑内地图，重新规划，再走。又撞，再修正，再规划……最后到达目标。右边的计数：脑内重新规划 6 次，现实撞墙 5 次。这就是 sim-to-real gap 的本质：脑内模型永远不完美，「先想后动」不能一次到位——但每次现实的打脸都在修正模型，下一次想象就更准。真实的机器人训练就是这个循环的高维版本。它也回答了一个可能的疑问：模型不完美，世界模型还有用吗？有用——它把「每一步都试错」变成了「只在模型错的地方试错」。</blockquote>
+<p><b>背景知识</b></p>
+<ul>
+<li>这个 Demo 就是 Dyna 思想的可视化：规划（用模型）+ 学习（用现实反馈修模型）交替。</li>
+<li>文章第 07 节把 sim-to-real gap 列为世界模型的头号风险来源：虚拟世界永远无法完全覆盖真实世界。</li>
+</ul>
+</section>
+<section class="card"><h3><span class="badge" style="background:#34A853">P20</span>五个行业</h3>
+<p><b>口播建议（60 秒）</b></p>
+<blockquote>如果世界模型成熟，哪些行业先被改写？文章点了五个。机器人：最直接的受益者——过去每个新任务都是一次新的工程项目，换个场景就失能；有了内部世界模型，先在脑内模拟再动手，还能把学到的规律迁移到新场景。自动驾驶：L5 迟迟不来，就是因为系统看得见世界、却难以预测世界；世界模型让它从「识别」走向「预判」，还能仿真生成暴雨天鬼探头这类极稀少的长尾场景。可穿戴：从记录工具变成随身的「世界理解引擎」——提前提醒路面湿滑、在厨房识别缺什么食材。内容和游戏：世界不再需要几百人团队一砖一瓦「制作」，而是自动生成和进化——Project Genie 已经给了预告片。AI Agent：最底层的变化——Agent 的一切能力来自和环境的交互，而真实环境太贵太慢太危险；世界模型第一次给了它一个可大规模试错的「内在世界」。五个行业，共同逻辑就一句话：把试错从现实搬进模拟——在模拟里失败是免费的。</blockquote>
+<p><b>背景知识</b></p>
+<ul>
+<li>自动驾驶的具体例证（文章）：Waymo 正把自动驾驶核心构建为 foundation model，「分段式端到端」，要求输出物体、语义、道路结构等中间表征，既能端到端训练又能定位错误出在哪一层。</li>
+<li>陈羽北的远景引言（备用）：如果世界模型从根本上走通，「甚至有可能创造出一种新的文明」。</li>
+</ul>
+</section>
+<section class="card"><h3><span class="badge" style="background:#4285F4">P21</span>风险</h3>
+<p><b>口播建议（45 秒）</b></p>
+<blockquote>风险也要讲清楚，而且世界模型的风险比 LLM 高一个量级。第一，系统级幻觉：LLM 的幻觉是编错事实，视频模型的幻觉是画面出错，世界模型的幻觉出在整个世界结构里——误判物体重量、高估动作可行性、低估碰撞后果，而且它直接驱动现实中的行动：机器人失常、自动驾驶偏离。第二，权力集中：能高精度推演市场和社会行为的模型，只会握在极少数机构手里——新的信息垄断。第三，虚实边界模糊：深度伪造进入「超真实」阶段，而模型内部状态难以审计——监管挑战远超今天的大模型。</blockquote>
+</section>
+<section class="card"><h3><span class="badge" style="background:#EA4335">P22</span>结语</h3>
+<p><b>口播建议（40 秒）</b></p>
+<blockquote>收个尾。过去两年 AI 在语言、图像、视频上爆发，但那还是「表层智能」——会说、会画，不等于懂。世界模型指向的是「深层智能」：从看到世界，到理解世界；从预测句子，到预测未来；从生成画面，到在世界里行动。没人知道视频、3D、JEPA 哪条路线最终会赢——大厂的策略是全都押。但方向是一致的：当 AI 能真正理解、模拟、并在世界里试错的时候，它离通用智能就近了一大步。我们现在看到的，可能就是这个拐点的开端。</blockquote>
+</section>
+<section class="card"><h3><span class="badge" style="background:#FBBC05">P23</span>Q&amp;A</h3>
+<p><b>口播建议（20 秒）</b></p>
+<blockquote>以上就是全部内容，接下来 10 分钟留给讨论。原文和所有出处都列在这页上，推荐去读硅谷101的原文，比我讲的细得多。</blockquote>
+</section>
+<h2>Q&amp;A 预案（10 分钟讨论）</h2>
+<ol>
+<li><b>「世界模型是一种具体的模型（像 GPT 那样），还是一个概念？」</b> 是按功能定义的「角色」，不是某种网络架构。同一个角色可以用扩散模型（Sora）、自回归 Transformer（Genie 3）、潜空间预测器（JEPA）、3D 高斯泼溅（Marble）等完全不同的架构实现。类比后端：「数据库」是角色，MySQL/PG/Redis 是实现。</li>
+<li><b>「LLM 也是根据前文预测后文，我也是根据感知预测行动，那 LLM 是不是也算世界模型？」</b> 形式同源（都是自回归序列建模），差在三点：状态空间（词表 vs 物理状态）、动作条件（世界模型必须能回答「如果我这么做会怎样」）、输出是否接决策。宽松地说，LLM 是「文本世界」的一个不完备世界模型——能推演故事和代码，推演不了物理。</li>
+<li><b>「视频生成到底算不算世界模型？」</b> 算它的「表现层」，且只覆盖三特质里的「预测」。它证明了从数据里能学出物理直觉，但理解藏在权重里、接不上决策——按文章的说法，它画出了世界的一层皮。</li>
+<li><b>「和游戏引擎 / CARLA 这种仿真器有什么区别？」</b> 游戏引擎的物理是人手写的规则，泛化不了真实世界的复杂度；世界模型的赌注是规律应该被「学」出来，而不是被「写」出来。Genie 3 没有一行物理代码。</li>
+<li><b>「sim-to-real gap 解决得了吗？」</b> 没有银弹，但有工程化路径：Demo 2 演示的「现实反馈修正模型」循环、域随机化、真实数据持续回流。V-JEPA 2 用 62 小时真机数据完成迁移，说明 gap 在缩小但不为零。</li>
+<li><b>「哪条路线会赢？」</b> 没有定论，大厂全都押（Meta 明确说各条路线都布局，按场景选型）。可以观察的信号：视频派能否解决分布外物理、3D 派能否解决数据稀缺、JEPA 派能否解决评估难题。也可能像文章暗示的：边界正在模糊，最终融合。</li>
+<li><b>「对我们后端工程师意味着什么？」</b> 短期：世界模型即服务的 API 会出现（生成训练数据、闭环评估），接入和调度是后端活。中期：仿真数据管线、场景评估集群、海量视频存储与实时推理的基础设施，全是我们的主场。它对 GPU 调度、数据管线的需求比 LLM 只多不少。</li>
+<li><b>「会不会又是一轮炒作？」</b> 估值上肯定有泡沫，但两个锚点很难证伪：学术硬成果（Genie 3 实时可交互、V-JEPA 2 零样本抓取）和产业真金白银（World Labs 一年半估值 ×5、车厂量产上车）。谨慎的说法：概念可能被高估，「用学出来的模拟器代替真实试错」这个方向很难被证伪。</li>
+<li><b>「风险里说的『系统级幻觉』和 LLM 幻觉本质区别是什么？」</b> LLM 幻觉停留在内容层（说错话），世界模型的幻觉在决策底座里（建错世界），会直接转化为现实中的错误动作，而且内部状态难审计、更难发现。这也是为什么它的监管挑战更大。</li>
+<li><b>「天气预报大模型算不算世界模型？」</b> 算「弱世界模型」：有表示（大气状态）、有预测（转移模型），但没有动作维度（人类不控制天气），「规划」一格天然缺失。这个例子说明三特质是光谱，不同系统占不同的格。</li>
+</ol>
+</div>
+</body>
+</html>

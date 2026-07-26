@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>世界模型 World Models · 内部技术分享</title>
+<!-- 字体：Chakra Petch(科技感 display) + Noto Sans SC(中文) + Space Mono(元信息) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700;900&family=Space+Mono:wght@400;700&display=swap">
+<style>
+/* ===========================================
+   CSS 变量（主题）——改这里即可换整体观感
+   =========================================== */
+:root{
+  --ink:#060a12; --ink2:#0a1120; --panel:rgba(120,220,255,.045);
+  --line:rgba(120,220,255,.14); --line2:rgba(120,220,255,.28);
+  --cyan:#39e6d0; --lime:#c6f24e; --blue:#4d8dff; --pink:#ff6ea9; --amber:#ffc24d;
+  --paper:#e9f2ff; --dim:#7f97af; --faint:#4d6379;
+  --disp:'Chakra Petch','Noto Sans SC',sans-serif;
+  --cjk:'Noto Sans SC',sans-serif;
+  --mono:'Space Mono',monospace;
+  --stage-bg:#03060c; --slide-bg:transparent;
+  --ease:cubic-bezier(.16,1,.3,1);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+
+/* ===========================================
+   FIXED 16:9 STAGE — viewport-base.css（完整内容）
+   幻灯片以 1920×1080 编排，整体缩放适配窗口
+   =========================================== */
+html,body{width:100%;height:100%;margin:0;overflow:hidden;background:var(--stage-bg,#000)}
+.deck-viewport{position:fixed;inset:0;overflow:hidden;background:var(--stage-bg,#000)}
+.deck-stage{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;
+  transform-origin:0 0;background:var(--slide-bg,#fff)}
+.slide{position:absolute;inset:0;width:1920px;height:1080px;overflow:hidden;display:block;
+  visibility:hidden;opacity:0;pointer-events:none;background:var(--slide-bg,#fff)}
+.slide.active,.slide.visible{visibility:visible;opacity:1;pointer-events:auto;z-index:1}
+img,video,canvas,svg{max-width:100%;max-height:100%}
+.deck-controls{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:1000}
+@media print{
+  html,body{width:1920px;height:auto;overflow:visible;background:#03060c}
+  .deck-viewport{position:static;overflow:visible;background:#03060c}
+  .deck-stage{position:static;width:auto;height:auto;transform:none!important;background:none}
+  .slide{position:relative;display:block!important;visibility:visible!important;opacity:1!important;
+    pointer-events:auto!important;width:1920px;height:1080px;break-after:page;page-break-after:always}
+  .slide:last-child{break-after:auto;page-break-after:auto}
+  .deck-controls,#bgfield-fixed{display:none!important}
+  #bgfield{display:block!important}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.2s!important}
+}
+
+/* ===========================================
+   全局氛围：深墨底 + 潜空间流形画布 + HUD 框
+   =========================================== */
+.deck-stage{background:
+  radial-gradient(1300px 850px at 20% 12%,#12233f 0%,transparent 55%),
+  radial-gradient(1050px 750px at 92% 92%,#0c2b2a 0%,transparent 55%),var(--ink);
+  color:var(--paper);font-family:var(--cjk)}
+#bgfield{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.85}
+.hud{position:absolute;inset:46px;border:1px solid var(--line);pointer-events:none;z-index:60}
+.corner{position:absolute;width:22px;height:22px;border:2px solid var(--cyan)}
+.c-tl{left:-1px;top:-1px;border-right:0;border-bottom:0}
+.c-tr{right:-1px;top:-1px;border-left:0;border-bottom:0}
+.c-bl{left:-1px;bottom:-1px;border-right:0;border-top:0}
+.c-br{right:-1px;bottom:-1px;border-left:0;border-top:0}
+.hud-mono{position:absolute;font-family:var(--mono);font-size:16px;color:var(--faint);letter-spacing:.03em}
+.m-tl{left:0;top:-30px} .m-br{right:0;bottom:-30px;color:var(--cyan)}
+
+/* ===========================================
+   通用排版
+   =========================================== */
+.pad{position:absolute;inset:46px;padding:78px 104px;display:flex;flex-direction:column;justify-content:center;z-index:10}
+.kicker{display:inline-flex;align-items:center;gap:14px;font-family:var(--mono);font-size:21px;color:var(--cyan);
+  letter-spacing:.12em;text-transform:uppercase;margin-bottom:30px}
+.kicker::before{content:"";width:44px;height:2px;background:var(--cyan)}
+h1{font-family:var(--disp);font-weight:700;font-size:150px;line-height:.98;letter-spacing:.01em}
+h2{font-family:var(--disp);font-weight:700;font-size:82px;line-height:1.05;letter-spacing:.01em;margin-bottom:14px}
+h3{font-family:var(--disp);font-weight:600;font-size:32px;line-height:1.2;margin-bottom:10px;color:var(--paper)}
+p{color:var(--dim);font-size:26px;line-height:1.62;font-weight:400}
+.lead{font-size:34px;color:#b9cee0;line-height:1.5;font-weight:400}
+.g{background:linear-gradient(100deg,var(--cyan),var(--blue) 55%,var(--lime));
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.warm{background:linear-gradient(100deg,var(--amber),var(--pink));
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.mono{font-family:var(--mono)} strong{color:var(--paper);font-weight:700} em{color:var(--lime);font-style:normal}
+.dim{color:var(--faint)}
+.big-stmt{font-family:var(--disp);font-weight:700;font-size:96px;line-height:1.08;letter-spacing:.01em}
+
+/* 卡片 / 网格 */
+.grid{display:grid;gap:34px;margin-top:20px}
+.g2{grid-template-columns:1fr 1fr} .g3{grid-template-columns:repeat(3,1fr)} .g4{grid-template-columns:repeat(4,1fr)}
+.card{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--line2);
+  border-radius:6px;padding:38px 40px}
+.card.hot{border-left-color:var(--cyan);background:rgba(57,230,208,.06)}
+.card.lime{border-left-color:var(--lime);background:rgba(198,242,78,.05)}
+.card.pink{border-left-color:var(--pink);background:rgba(255,110,169,.05)}
+.card .ico{font-size:44px;display:block;margin-bottom:20px}
+.card h3{font-size:30px}
+.card p{font-size:22px;line-height:1.5}
+.num-badge{font-family:var(--disp);font-weight:700;font-size:60px;color:var(--cyan);line-height:1}
+
+/* 标签 */
+.tags{display:flex;gap:16px;flex-wrap:wrap;margin-top:8px}
+.tag{font-family:var(--mono);font-size:20px;color:var(--cyan);border:1px solid var(--line2);
+  padding:10px 22px;border-radius:999px;letter-spacing:.04em}
+.tag.lime{color:var(--lime);border-color:rgba(198,242,78,.4)}
+.tag.pink{color:var(--pink);border-color:rgba(255,110,169,.4)}
+.tag.amber{color:var(--amber);border-color:rgba(255,194,77,.4)}
+
+/* 列表 */
+ul.clean{list-style:none;display:flex;flex-direction:column;gap:22px;margin-top:14px}
+ul.clean li{position:relative;padding-left:40px;font-size:27px;color:var(--dim);line-height:1.5}
+ul.clean li::before{content:"▸";position:absolute;left:2px;top:0;color:var(--cyan);font-size:26px}
+ul.clean li strong{color:var(--paper)}
+
+/* 公式 / 流程 */
+.formula{font-family:var(--mono);font-size:40px;text-align:center;padding:40px;border-radius:8px;
+  background:rgba(120,220,255,.05);border:1px solid var(--line);border-left:4px solid var(--lime);color:var(--paper)}
+.formula b{color:var(--cyan)} .formula i{color:var(--lime);font-style:normal} .formula u{color:var(--amber);text-decoration:none}
+.flow{display:flex;align-items:center;gap:22px;flex-wrap:wrap;justify-content:center;margin-top:20px}
+.node{padding:26px 30px;border-radius:8px;background:var(--panel);border:1px solid var(--line);text-align:center;min-width:170px}
+.node .t{font-family:var(--mono);font-size:16px;color:var(--faint);text-transform:uppercase;letter-spacing:.06em}
+.node .v{font-family:var(--disp);font-size:28px;font-weight:600;color:var(--paper);margin-top:8px}
+.node.hot{background:rgba(57,230,208,.1);border-color:var(--line2)}
+.arrow{color:var(--cyan);font-size:38px;font-weight:700}
+
+/* 表格 */
+table.cmp{width:100%;border-collapse:collapse;font-size:23px;margin-top:16px}
+table.cmp th,table.cmp td{padding:20px 24px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+table.cmp thead th{font-family:var(--mono);color:var(--cyan);font-size:20px;letter-spacing:.04em;text-transform:uppercase}
+table.cmp tbody th{font-family:var(--disp);color:var(--paper);font-weight:600;white-space:nowrap}
+table.cmp td{color:var(--dim)}
+
+/* Demo */
+.demo-wrap{display:flex;gap:40px;align-items:stretch;margin-top:24px}
+.demo-stage{flex:1;background:rgba(3,6,12,.6);border:1px solid var(--line);border-radius:10px;padding:24px;
+  display:flex;flex-direction:column;gap:14px}
+.demo-stage canvas{width:100%;background:#04070f;border-radius:8px;display:block;border:1px solid var(--line)}
+.demo-side{width:440px;display:flex;flex-direction:column;gap:18px}
+.legend{display:flex;gap:26px;font-family:var(--mono);font-size:18px;color:var(--dim);flex-wrap:wrap}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+.ctrl{display:flex;gap:14px;flex-wrap:wrap}
+.btn{cursor:pointer;border:1px solid var(--line2);background:var(--panel);color:var(--paper);
+  padding:14px 26px;border-radius:8px;font-size:22px;font-family:var(--disp);font-weight:500;transition:.15s}
+.btn:hover{border-color:var(--cyan);background:rgba(57,230,208,.1)}
+.btn.primary{background:linear-gradient(100deg,var(--cyan),var(--blue));border:none;color:#03060c;font-weight:700}
+.slider-row{display:flex;flex-direction:column;gap:10px}
+.slider-row label{font-family:var(--mono);font-size:20px;color:var(--dim);display:flex;justify-content:space-between}
+.slider-row label span{color:var(--cyan)}
+input[type=range]{width:100%;accent-color:var(--cyan);height:6px}
+
+/* 封面 / 收尾 */
+.cover-eq{margin-top:44px;font-family:var(--mono);font-size:30px;color:var(--paper);
+  border:1px solid var(--line);border-left:3px solid var(--lime);padding:24px 32px;display:inline-block;background:rgba(120,220,255,.04)}
+.cover-eq b{color:var(--cyan)} .cover-eq i{color:var(--lime);font-style:normal}
+
+/* 进度条 + 编辑 chrome */
+#bar{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--cyan),var(--lime));z-index:2000;transition:width .3s}
+.edit-hotzone{position:fixed;top:0;left:0;width:80px;height:80px;z-index:10000;cursor:pointer}
+.edit-toggle{position:fixed;top:20px;left:20px;z-index:10001;opacity:0;pointer-events:none;transition:opacity .3s;
+  border:1px solid var(--line2);background:var(--ink2);color:var(--paper);border-radius:8px;padding:10px 14px;font-size:20px;cursor:pointer}
+.edit-toggle.show,.edit-toggle.active{opacity:1;pointer-events:auto}
+.edit-toggle.active{background:var(--cyan);color:#03060c}
+body.editing [contenteditable]{outline:1px dashed var(--line2);outline-offset:4px}
+body.editing [contenteditable]:focus{outline:2px solid var(--cyan)}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<div class="edit-hotzone"></div>
+<button class="edit-toggle" id="editToggle" title="编辑模式 (E)">✏️</button>
+
+<div class="deck-viewport">
+  <main class="deck-stage" id="deckStage">
+    <!-- 全局潜空间流形背景 + HUD 框（所有幻灯片共享） -->
+    <canvas id="bgfield"></canvas>
+    <div class="hud">
+      <div class="corner c-tl"></div><div class="corner c-tr"></div>
+      <div class="corner c-bl"></div><div class="corner c-br"></div>
+      <div class="hud-mono m-tl" id="hudLabel">WORLD-MODEL // LATENT FIELD</div>
+      <div class="hud-mono m-br" id="hudCount">01 / 25</div>
+    </div>
+
+<!-- 1 封面 -->
+<section class="slide active" data-label="COVER // 封面">
+  <div class="pad">
+    <div class="kicker">内部技术分享 · 面向后端工程师</div>
+    <h1>世界<span class="g">模型</span></h1>
+    <div class="mono" style="font-size:36px;color:var(--dim);letter-spacing:.3em;margin:24px 0 40px">WORLD MODELS</div>
+    <p class="lead" style="max-width:1180px">给 AI 装一个可运行的「环境内部副本」——它预测世界如何随行动演化，从而学会想象与规划。</p>
+    <div class="cover-eq">下一状态 <b>s′</b> = f ( 当前状态 <b>s</b> , 动作 <i>a</i> )</div>
+    <div class="tags" style="margin-top:44px">
+      <span class="tag">从 LLM 引入</span><span class="tag lime">三大流派</span>
+      <span class="tag pink">可交互 Demo</span><span class="tag amber">20+10 分钟</span>
+    </div>
+  </div>
+</section>
+
+<!-- 2 章节：为什么 -->
+<section class="slide" data-label="01 // WHY">
+  <div class="pad">
+    <div class="kicker">第一幕 · 为什么</div>
+    <div class="big-stmt">LLM 已经这么强了，<br><span class="g">为什么还要世界模型？</span></div>
+  </div>
+</section>
+
+<!-- 3 Hook -->
+<section class="slide" data-label="01 // WHY">
+  <div class="pad">
+    <div class="kicker">一个 LLM 至今易翻车的问题</div>
+    <h2 style="max-width:1400px">"桌上有杯水，我把桌子掀翻，<span class="warm">水会怎样？"</span></h2>
+    <div class="grid g2" style="margin-top:44px">
+      <div class="card pink"><span class="ico">🤖</span><h3>LLM</h3>
+        <p>能"背出"答案，却没有一个可运行的物理世界去<strong>模拟</strong>杯子飞出、水洒落的过程。它在预测文字，不是预测世界。</p></div>
+      <div class="card hot"><span class="ico">🧠</span><h3>而你，读到这句话时……</h3>
+        <p>脑中已经"看见"水泼了出去。你运行了一个内部的<strong>世界模拟器</strong>——这，就是世界模型想给 AI 的能力。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 4 分水岭：同是自回归，本质不同 -->
+<section class="slide" data-label="01 // WHY · 分水岭">
+  <div class="pad">
+    <div class="kicker">先接住一个尖锐的反驳</div>
+    <h2 style="max-width:1520px">"我也是<span class="g">根据前面、预测后面</span>——那我不就是个 LLM？"</h2>
+    <p class="lead" style="margin:22px 0 34px;max-width:1460px">表象上确实都是<strong>自回归</strong>。但"预测下一步"这句话，盖住了三处本质区别：</p>
+    <div class="grid g3">
+      <div class="card">
+        <div class="tags" style="margin-bottom:14px"><span class="tag lime">① 预测什么</span></div>
+        <h3>符号 → 世界</h3>
+        <p><strong>LLM：</strong>预测下一个 <em>token</em>，活在文本空间。<br><strong>世界模型：</strong>预测下一个<strong>状态 s′</strong>——世界本身会变成什么样。</p>
+      </div>
+      <div class="card hot">
+        <div class="tags" style="margin-bottom:14px"><span class="tag">② 动作 × 反事实</span></div>
+        <h3>观测 → 干预</h3>
+        <p><strong>LLM：</strong>续写最可能的文本（<em>观测</em>）。<br><strong>世界模型：</strong>回答"我若做<strong>动作 a</strong> 会怎样"——能推演尚未发生的未来（<em>干预</em>）。</p>
+      </div>
+      <div class="card pink">
+        <div class="tags" style="margin-bottom:14px"><span class="tag pink">③ 纠错信号</span></div>
+        <h3>语料 → 现实</h3>
+        <p><strong>LLM：</strong>对着固定语料算 token 误差。<br><strong>世界模型：</strong>行动→<strong>真实世界反馈</strong>→修正，闭环接地。</p>
+      </div>
+    </div>
+    <p style="margin-top:32px;text-align:center;font-size:27px">同是"自回归"，一个在<em>续写符号</em>，一个在<em>模拟世界</em>。<span class="warm">这，就是分水岭。</span></p>
+  </div>
+</section>
+
+<!-- 5 人类直觉 -->
+<section class="slide" data-label="01 // WHY">
+  <div class="pad">
+    <div class="kicker">你早就有一个世界模型</div>
+    <h2>接球的时候，你的大脑在做什么？</h2>
+    <div class="grid g3" style="margin-top:44px">
+      <div class="card"><span class="ico">👁️</span><h3>感知状态</h3><p>球的位置、速度、方向——把画面压成少数关键变量。</p></div>
+      <div class="card hot"><span class="ico">🔮</span><h3>预测未来</h3><p>不用等球落地，你"提前"算出它 1 秒后到哪——在脑内快进。</p></div>
+      <div class="card"><span class="ico">🎯</span><h3>规划行动</h3><p>据此移动手。行动→改变结果→再预测，形成闭环。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 Craik 引用 -->
+<section class="slide" data-label="01 // WHY">
+  <div class="pad" style="align-items:center;text-align:center">
+    <div class="kicker" style="justify-content:center">认知科学 · Kenneth Craik, 1943</div>
+    <div class="big-stmt" style="font-size:64px;max-width:1500px">大脑构建现实的「<span class="g">小尺度模型</span>」，<br>用它预演各种选择，再挑最好的去执行。</div>
+    <p style="margin-top:40px;font-size:28px">世界模型，就是把这件事——交给 AI。</p>
+  </div>
+</section>
+
+<!-- 7 章节：它到底是什么 -->
+<section class="slide" data-label="02 // WHAT">
+  <div class="pad">
+    <div class="kicker">第二幕 · 它到底是什么</div>
+    <div class="big-stmt">一个可运行的<br><span class="g">「环境内部副本」</span></div>
+  </div>
+</section>
+
+<!-- 8 定义 + 公式 + 流程 -->
+<section class="slide" data-label="02 // WHAT">
+  <div class="pad">
+    <div class="kicker">定义 · 一句话</div>
+    <p class="lead" style="margin-bottom:34px">给它<strong>当前状态</strong>和一个<strong>动作</strong>，它预测出<strong>下一个状态</strong>（以及奖励）。</p>
+    <div class="formula" style="margin-bottom:40px"><b>下一状态 s′</b> = f ( <b>当前状态 s</b> , <u>动作 a</u> )</div>
+    <div class="flow">
+      <div class="node"><div class="t">State</div><div class="v">当前状态 s</div></div>
+      <span class="arrow">＋</span>
+      <div class="node"><div class="t">Action</div><div class="v">动作 a</div></div>
+      <span class="arrow">→</span>
+      <div class="node hot"><div class="t">World Model</div><div class="v">f( · )</div></div>
+      <span class="arrow">→</span>
+      <div class="node"><div class="t">Prediction</div><div class="v">s′ + 奖励 r</div></div>
+    </div>
+    <p style="margin-top:36px;text-align:center">把 f 反复迭代，就能在脑海里"快进"整段未来——AI 不必真去试，就能<em>想象</em>。</p>
+  </div>
+</section>
+
+<!-- 9 关键澄清（用户最关心） -->
+<section class="slide" data-label="02 // WHAT · 关键">
+  <div class="pad">
+    <div class="kicker">关键澄清 · 你问的核心问题</div>
+    <h2>它是一种「模型」，更是一种<span class="warm">「功能范式」</span></h2>
+    <div class="grid g2" style="margin-top:40px">
+      <div class="card pink">
+        <div class="tags" style="margin-bottom:16px"><span class="tag pink">常见误解</span></div>
+        <h3>"世界模型 = 某个具体网络结构"</h3>
+        <p>就像以为"数据库"等于 MySQL。其实<strong>数据库是概念</strong>，MySQL / PostgreSQL 才是实现。</p>
+      </div>
+      <div class="card hot">
+        <div class="tags" style="margin-bottom:16px"><span class="tag">正确理解</span></div>
+        <h3>由「做什么」定义，不由「怎么搭」定义</h3>
+        <p>只要能<strong>预测环境如何随动作演化</strong>，用什么网络都行——它正交于具体架构。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 实现无关 -->
+<section class="slide" data-label="02 // WHAT · 关键">
+  <div class="pad" style="align-items:center;text-align:center">
+    <div class="kicker" style="justify-content:center">同一个「世界模型」目标</div>
+    <div class="big-stmt" style="font-size:66px;margin-bottom:44px">内部实现可以是<span class="g">任意具体模型</span></div>
+    <div class="tags" style="justify-content:center;gap:20px">
+      <span class="tag">RNN / LSTM</span><span class="tag lime">Transformer</span>
+      <span class="tag pink">VAE</span><span class="tag amber">Diffusion</span>
+      <span class="tag">JEPA</span><span class="tag lime">状态空间模型</span>
+    </div>
+    <p style="margin-top:44px;font-size:28px;max-width:1300px">所以：<strong>LLM 是一类具体模型；世界模型是一种能力 / 范式</strong>。<br>LLM 可以<em>成为</em>世界模型的一种实现，但两者不在同一层。</p>
+  </div>
+</section>
+
+<!-- 11 回到 LLM：算半个 -->
+<section class="slide" data-label="02 // WHAT · LLM">
+  <div class="pad">
+    <div class="kicker">对照 · 回到 LLM</div>
+    <h2>那么，LLM 算世界模型吗？<span class="g">算半个。</span></h2>
+    <p class="lead" style="margin:24px 0 30px;max-width:1440px">预测「下一个 token」，本质就是预测「文本世界如何往下演化」——一个<strong>隐式的文本世界模型</strong>。沿用前面那三处分水岭，逐条看它缺在哪：</p>
+    <table class="cmp">
+      <thead><tr><th>分水岭</th><th>LLM（自回归）</th><th>（完整的）世界模型</th></tr></thead>
+      <tbody>
+        <tr><th>① 预测什么</th><td>token 序列 / 符号，活在文本空间</td><td>环境状态 s′：像素、物理、空间</td></tr>
+        <tr><th>② 动作 × 反事实</th><td>弱：动作靠 prompt 隐含，偏观测续写</td><td>强：显式以动作 a 为输入，可推演反事实</td></tr>
+        <tr><th>③ 纠错信号</th><td>对着固定语料算 token 误差</td><td>行动→真实世界反馈→修正，闭环接地</td></tr>
+        <tr><th>＋ 持久状态</th><td>无显式物理状态，靠上下文拼</td><td>维护可迭代的内部状态 s</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 12 章节：价值 -->
+<section class="slide" data-label="03 // VALUE">
+  <div class="pad">
+    <div class="kicker">第三幕 · 价值</div>
+    <div class="big-stmt">有了它，AI 能做三件<br><span class="g">以前很贵的事</span></div>
+  </div>
+</section>
+
+<!-- 13 三大价值 -->
+<section class="slide" data-label="03 // VALUE">
+  <div class="pad">
+    <div class="kicker">为什么值得做</div>
+    <div class="grid g3" style="margin-top:20px">
+      <div class="card hot"><span class="ico">💭</span><h3>在"梦里"训练</h3>
+        <p>真机试错又慢又危险。让 agent 在<strong>想象出的环境</strong>里练几百万次，样本效率暴涨。</p></div>
+      <div class="card lime"><span class="ico">🗺️</span><h3>规划与决策</h3>
+        <p>行动前先在脑内模拟多个方案的后果，挑最好的再执行——<strong>先想后做</strong>。</p></div>
+      <div class="card pink"><span class="ico">🚀</span><h3>迈向 AGI 的拼图</h3>
+        <p>真正的理解＝能预测世界。世界模型被视作通用智能的<strong>核心组件</strong>。</p></div>
+    </div>
+    <div class="grid g4" style="margin-top:34px">
+      <div class="card"><h3 style="font-size:24px">🤖 具身智能</h3><p style="font-size:19px">机器人操作、导航</p></div>
+      <div class="card"><h3 style="font-size:24px">🚗 自动驾驶</h3><p style="font-size:19px">预测路况、仿真闭环</p></div>
+      <div class="card"><h3 style="font-size:24px">🎮 神经游戏引擎</h3><p style="font-size:19px">实时生成可玩世界</p></div>
+      <div class="card"><h3 style="font-size:24px">🏭 工业仿真</h3><p style="font-size:19px">数字孪生、试错</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 14 章节：三大流派 -->
+<section class="slide" data-label="04 // SCHOOLS">
+  <div class="pad">
+    <div class="kicker">第四幕 · 三大技术流派</div>
+    <div class="big-stmt">核心分歧只有一个问题：<br><span class="g">在哪个空间里做预测？</span></div>
+  </div>
+</section>
+
+<!-- 15 三大流派总览 -->
+<section class="slide" data-label="04 // SCHOOLS">
+  <div class="pad">
+    <div class="kicker">分类 · 三条路</div>
+    <div class="grid g3" style="margin-top:20px">
+      <div class="card hot"><div class="tags" style="margin-bottom:14px"><span class="tag">流派一</span></div>
+        <h3>潜空间想象<br>Latent Imagination</h3>
+        <p>压缩成紧凑潜状态，在潜空间训 RL agent。</p><p style="color:var(--cyan);margin-top:10px">代表：Dreamer / RSSM</p></div>
+      <div class="card lime"><div class="tags" style="margin-bottom:14px"><span class="tag lime">流派二</span></div>
+        <h3>生成式视频<br>Generative Video</h3>
+        <p>直接生成可交互像素画面，把世界"渲染"出来。</p><p style="color:var(--lime);margin-top:10px">代表：Sora / Genie / Cosmos</p></div>
+      <div class="card pink"><div class="tags" style="margin-bottom:14px"><span class="tag pink">流派三</span></div>
+        <h3>联合嵌入预测<br>JEPA（非生成）</h3>
+        <p>只在抽象表征空间预测，不还原像素。</p><p style="color:var(--pink);margin-top:10px">代表：V-JEPA（LeCun 路线）</p></div>
+    </div>
+    <div class="flow" style="margin-top:36px">
+      <div class="node"><div class="t">生成像素</div><div class="v">直观 · 能看</div></div>
+      <span class="arrow">↔</span>
+      <div class="node"><div class="t">压缩潜空间</div><div class="v">高效训练</div></div>
+      <span class="arrow">↔</span>
+      <div class="node"><div class="t">抽象表征</div><div class="v">只抓本质</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 16 流派一 Dreamer -->
+<section class="slide" data-label="04 // 流派一 Dreamer">
+  <div class="pad">
+    <div class="kicker">流派一 · Latent Imagination</div>
+    <h2>Dreamer：在<span class="g">压缩的梦境</span>里学会玩游戏</h2>
+    <div class="demo-wrap" style="margin-top:20px">
+      <div style="flex:1">
+        <ul class="clean">
+          <li><strong>核心思想 (RSSM)：</strong>把高维画面压成小小的潜状态 z，动力学全在潜空间里学。</li>
+          <li><strong>想象式训练：</strong>agent 不碰真环境，在世界模型"脑补"的轨迹里做强化学习。</li>
+          <li><strong>里程碑 DreamerV3 (2023)：</strong>同一套超参通吃 150+ 任务；<strong>首次从零、无人类数据在 Minecraft 挖到钻石</strong>。</li>
+          <li><strong>为什么强：</strong>潜空间小→想象快→样本效率高，适合机器人 / 控制。</li>
+        </ul>
+      </div>
+      <div style="width:420px" class="card">
+        <div class="mono" style="font-size:18px;color:var(--faint);margin-bottom:18px">RSSM 数据流</div>
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div class="node" style="min-width:auto"><div class="t">高维观测 图像</div><div class="v">🖼️ 64×64×3</div></div>
+          <div style="text-align:center;color:var(--cyan);font-family:var(--mono)">↓ 编码 VAE</div>
+          <div class="node hot" style="min-width:auto"><div class="t">紧凑潜状态</div><div class="v">z（几十维）</div></div>
+          <div style="text-align:center;color:var(--cyan);font-family:var(--mono)">↓ 在此"想象"未来</div>
+          <div class="node" style="min-width:auto"><div class="t">策略在梦中学习</div><div class="v">🎮 Policy</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 17 流派二 生成式视频 -->
+<section class="slide" data-label="04 // 流派二 Video">
+  <div class="pad">
+    <div class="kicker">流派二 · Generative Video</div>
+    <h2>Sora / Genie：世界模型 = <span class="g">可交互的视频引擎</span></h2>
+    <div class="grid g3" style="margin-top:36px">
+      <div class="card"><span class="ico">🎬</span><h3>Sora（OpenAI）</h3>
+        <p>官方称其为「世界模拟器」。物体光影大体符合直觉——但物理仍会穿帮。</p></div>
+      <div class="card lime"><span class="ico">🕹️</span><h3>Genie（DeepMind）</h3>
+        <p>给一张图/一句话，生成一个<strong>能用键盘玩</strong>的世界。Genie 3 已实时、且保持数分钟一致性。</p></div>
+      <div class="card"><span class="ico">🌐</span><h3>Cosmos（NVIDIA）</h3>
+        <p>面向"物理 AI"的世界模型基座，为机器人 / 驾驶生成符合物理的数据。</p></div>
+    </div>
+    <p style="margin-top:34px;text-align:center;max-width:1500px;margin-left:auto;margin-right:auto">
+      还有 <strong>GameNGen</strong>（神经网络实时"渲染"DOOM）、<strong>GAIA-1</strong>（驾驶世界模型）。共同点：<em>不写引擎代码，用神经网络直接"梦"出可交互世界</em>。</p>
+  </div>
+</section>
+
+<!-- 18 流派三 JEPA -->
+<section class="slide" data-label="04 // 流派三 JEPA">
+  <div class="pad">
+    <div class="kicker">流派三 · JEPA（LeCun 路线）</div>
+    <h2>JEPA：<span class="warm">别费劲画像素</span>，只预测"本质"</h2>
+    <div class="demo-wrap" style="margin-top:20px">
+      <div style="flex:1">
+        <ul class="clean">
+          <li><strong>核心主张：</strong>生成每个像素太浪费——树叶怎么飘无法预测也不该预测。</li>
+          <li><strong>做法：</strong>遮住一部分，让模型在<em>特征空间</em>（而非像素）里预测被遮部分的表征。</li>
+          <li><strong>V-JEPA 2 (2025)：</strong>从视频自监督学习，支持机器人<strong>零样本规划</strong>。</li>
+          <li><strong>哲学：</strong>理解 ≠ 复原画面；理解 = 抓住可预测的结构。</li>
+        </ul>
+      </div>
+      <div style="width:420px" class="card">
+        <div class="mono" style="font-size:18px;color:var(--faint);margin-bottom:18px">生成式 vs JEPA</div>
+        <div class="node pink" style="min-width:auto;margin-bottom:14px;background:rgba(255,110,169,.08);border:1px solid var(--line)">
+          <div class="t">生成式</div><div class="v">预测 → 每个像素 🖼️</div></div>
+        <div style="text-align:center;color:var(--pink);font-size:18px;margin-bottom:14px">↑ 被迫编造不可预测的细节</div>
+        <div class="node hot" style="min-width:auto"><div class="t">JEPA</div><div class="v">预测 → 抽象表征 🧩</div></div>
+        <div style="text-align:center;color:var(--cyan);font-size:18px;margin-top:14px">↑ 只保留可预测的语义</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 19 对比表（唯一高密度页） -->
+<section class="slide" data-label="04 // 对比">
+  <div class="pad">
+    <div class="kicker">横向对比 · 一张表看懂</div>
+    <h2>三大流派，怎么选？</h2>
+    <table class="cmp" style="font-size:22px">
+      <thead><tr><th>维度</th><th>潜空间 · Dreamer</th><th>生成视频 · Sora/Genie</th><th>JEPA · V-JEPA</th></tr></thead>
+      <tbody>
+        <tr><th>预测空间</th><td>紧凑潜状态</td><td>像素 / 视频帧</td><td>抽象表征</td></tr>
+        <tr><th>是否生成画面</th><td>会重建（辅助）</td><td>是，核心即生成</td><td>否</td></tr>
+        <tr><th>主要目标</th><td>高效训 RL 策略</td><td>可交互仿真 / 内容</td><td>学通用可预测表征</td></tr>
+        <tr><th>最大优点</th><td>样本效率高、快</td><td>直观、通用、能看</td><td>不浪费算力、抓本质</td></tr>
+        <tr><th>主要短板</th><td>偏控制、不够通用</td><td>算力贵、物理易穿帮</td><td>较新、生态待验证</td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top:24px"><strong>控制任务</strong>看 Dreamer，<strong>可交互内容</strong>看生成式，<strong>通用理解</strong>押 JEPA——三条线正在互相借鉴、融合。</p>
+  </div>
+</section>
+
+<!-- 20 Demo 1 -->
+<section class="slide" data-label="05 // DEMO 1">
+  <div class="pad">
+    <div class="kicker">Demo 1 · 动作条件预测</div>
+    <h2>你按方向键，世界模型<span class="g">预测下一帧</span></h2>
+    <p style="margin:16px 0 6px">🟢 真实位置由你控制；<span style="color:var(--blue)">🔵 半透明"幽灵"是模型对下一步的预测</span>。预测越准，两者越贴合。</p>
+    <div class="demo-wrap">
+      <div class="demo-stage">
+        <canvas id="cv1" width="960" height="440"></canvas>
+        <div class="legend"><span><i style="background:#39e6d0"></i>真实 agent</span>
+          <span><i style="background:#4d8dff"></i>模型预测 s′</span>
+          <span><i style="background:#ffc24d"></i>预测误差</span></div>
+      </div>
+      <div class="demo-side">
+        <div class="card"><h3 style="font-size:24px">怎么玩</h3>
+          <p style="font-size:20px">点一下画面获取焦点，用 <strong>方向键</strong> 移动绿块。模型据"当前状态+动作"预测蓝色下一帧。</p></div>
+        <div class="slider-row card" style="padding:24px 30px">
+          <label>模型噪声 / 不确定性 <span id="n1v">0.15</span></label>
+          <input id="noise1" type="range" min="0" max="1" step="0.01" value="0.15"></div>
+        <div class="ctrl"><button class="btn primary" id="auto1">自动漫游</button>
+          <button class="btn" id="reset1">重置</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 21 Demo 2 -->
+<section class="slide" data-label="05 // DEMO 2">
+  <div class="pad">
+    <div class="kicker">Demo 2 · 想象式 Rollout</div>
+    <h2>不真去试，先在脑内<span class="g">"快进"整条轨迹</span></h2>
+    <p style="margin:16px 0 6px">设定初速度，世界模型迭代 <span class="mono" style="color:var(--cyan)">s′=f(s,a)</span> 一步步推演小球未来路径——这就是 Dreamer 在"梦里"训练做的事。</p>
+    <div class="demo-wrap">
+      <div class="demo-stage">
+        <canvas id="cv2" width="960" height="440"></canvas>
+        <div class="legend"><span><i style="background:#39e6d0"></i>想象轨迹</span>
+          <span><i style="background:#ffc24d"></i>落点预测</span>
+          <span><i style="background:#ff6ea9"></i>重力 / 反弹</span></div>
+      </div>
+      <div class="demo-side">
+        <div class="slider-row card" style="padding:22px 28px"><label>水平初速度 vx <span id="vxv">6.0</span></label><input id="vx" type="range" min="1" max="12" step="0.1" value="6"></div>
+        <div class="slider-row card" style="padding:22px 28px"><label>垂直初速度 vy <span id="vyv">-9.0</span></label><input id="vy" type="range" min="-14" max="-2" step="0.1" value="-9"></div>
+        <div class="slider-row card" style="padding:22px 28px"><label>想象步数 horizon <span id="hv">60</span></label><input id="horizon" type="range" min="10" max="140" step="1" value="60"></div>
+        <div class="ctrl"><button class="btn primary" id="launch2">🚀 发射想象</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 22 章节：冷静看待 -->
+<section class="slide" data-label="06 // REALITY">
+  <div class="pad">
+    <div class="kicker">第五幕 · 冷静看待</div>
+    <div class="big-stmt">它们，真的<span class="warm">"懂"物理吗？</span></div>
+  </div>
+</section>
+
+<!-- 23 争论 + 挑战 -->
+<section class="slide" data-label="06 // REALITY">
+  <div class="pad">
+    <div class="kicker">核心争论</div>
+    <div class="grid g2" style="margin-top:10px">
+      <div class="card pink"><h3>"看起来对" ≠ "真的对"</h3>
+        <p>Sora 里玻璃杯会穿过桌面、物体凭空出现。模型可能只是<strong>插值了海量画面</strong>，而非掌握因果物理。</p></div>
+      <div class="card hot"><h3>像素级生成 vs 表征级预测</h3>
+        <p>生成派：会画=有世界模型。JEPA 派：画像素浪费又误导，<strong>应在抽象空间预测</strong>。尚无定论。</p></div>
+    </div>
+    <div class="grid g4" style="margin-top:34px">
+      <div class="card"><h3 style="font-size:23px">⏳ 长程一致性</h3><p style="font-size:19px">时间一长就"失忆"、漂移</p></div>
+      <div class="card"><h3 style="font-size:23px">📏 评测标准</h3><p style="font-size:19px">怎么量化"物理对不对"</p></div>
+      <div class="card"><h3 style="font-size:23px">💰 算力成本</h3><p style="font-size:19px">生成式训练极其昂贵</p></div>
+      <div class="card"><h3 style="font-size:23px">🎛️ 可控性</h3><p style="font-size:19px">精确控制生成仍难</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 24 工程师类比 -->
+<section class="slide" data-label="07 // TAKEAWAY">
+  <div class="pad" style="align-items:center;text-align:center">
+    <div class="kicker" style="justify-content:center">用后端的话说</div>
+    <div class="big-stmt" style="font-size:62px;max-width:1560px">世界模型 = 给 AI 装一个能<span class="g">「dry-run」</span>的环境模拟器<br>
+    <span style="font-size:40px;color:var(--dim);font-weight:400;display:block;margin-top:24px">不真的改动线上，先在本地跑一遍，预测这次操作会把系统带到什么状态，再决定要不要执行。</span></div>
+    <div class="tags" style="justify-content:center;margin-top:44px">
+      <span class="tag">接口：s′ = f(s, a)</span><span class="tag lime">实现无关</span><span class="tag pink">价值：先想后做</span>
+    </div>
+  </div>
+</section>
+
+<!-- 25 三点带走 -->
+<section class="slide" data-label="07 // TAKEAWAY">
+  <div class="pad">
+    <div class="kicker">Takeaways · 只带走三句话</div>
+    <div class="grid" style="gap:26px;margin-top:10px">
+      <div class="card hot" style="display:flex;gap:36px;align-items:center">
+        <div class="num-badge">1</div><div><h3>它是「范式」，不是某个网络</h3>
+        <p>由"能预测环境如何随动作演化"定义；内部可用任意模型实现。LLM 是它的一种（半个）实现。</p></div></div>
+      <div class="card lime" style="display:flex;gap:36px;align-items:center">
+        <div class="num-badge" style="color:var(--lime)">2</div><div><h3>三大流派，分歧在"预测哪个空间"</h3>
+        <p>潜空间(Dreamer)、像素生成(Sora/Genie)、抽象表征(JEPA)——各有胜场，正在融合。</p></div></div>
+      <div class="card pink" style="display:flex;gap:36px;align-items:center">
+        <div class="num-badge" style="color:var(--pink)">3</div><div><h3>价值是「先想后做」，挑战是"真懂物理"</h3>
+        <p>让 AI 在想象中高效学习与规划；但长程一致性、物理正确性与评测仍是开放难题。</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 26 Q&A -->
+<section class="slide" data-label="END // Q&A">
+  <div class="pad" style="align-items:center;text-align:center">
+    <div class="kicker" style="justify-content:center">谢谢</div>
+    <h1 style="font-size:150px">Q<span class="g">&amp;</span>A</h1>
+    <p class="lead" style="margin-top:30px;max-width:1200px">世界模型 = 让 AI 拥有一个可运行的"世界内部副本"，用它去预测、想象、规划。</p>
+    <div class="tags" style="justify-content:center;margin-top:44px">
+      <span class="tag">LLM 与世界模型的边界</span><span class="tag lime">生成 vs 表征之争</span><span class="tag pink">在我们业务里能怎么用？</span>
+    </div>
+  </div>
+</section>  </main>
+</div>
+<script>
+/* ===========================================
+   幻灯片控制器：缩放 + 导航 + HUD + 编辑
+   =========================================== */
+class SlidePresentation{
+  constructor(){
+    this.slides=[...document.querySelectorAll('.slide')];
+    this.stage=document.getElementById('deckStage');
+    this.bar=document.getElementById('bar');
+    this.hudLabel=document.getElementById('hudLabel');
+    this.hudCount=document.getElementById('hudCount');
+    this.cur=0;
+    this.scale(); addEventListener('resize',()=>this.scale());
+    this.keys(); this.touch(); this.show(0);
+  }
+  scale(){
+    const f=Math.min(innerWidth/1920,innerHeight/1080);
+    const x=(innerWidth-1920*f)/2, y=(innerHeight-1080*f)/2;
+    this.stage.style.transform=`translate(${x}px,${y}px) scale(${f})`;
+  }
+  pad(n){return String(n).padStart(2,'0')}
+  show(i){
+    this.cur=Math.max(0,Math.min(i,this.slides.length-1));
+    this.slides.forEach((s,k)=>{const on=k===this.cur;s.classList.toggle('active',on);s.classList.toggle('visible',on)});
+    const s=this.slides[this.cur];
+    this.hudLabel.textContent=s.dataset.label||'WORLD-MODEL // LATENT FIELD';
+    this.hudCount.textContent=this.pad(this.cur+1)+' / '+this.pad(this.slides.length);
+    this.bar.style.width=((this.cur+1)/this.slides.length*100)+'%';
+    if(this.cur===19)initDemo1(); if(this.cur===20)initDemo2();
+  }
+  next(){this.show(this.cur+1)} prev(){this.show(this.cur-1)}
+  keys(){
+    addEventListener('keydown',e=>{
+      if(e.target.getAttribute&&e.target.getAttribute('contenteditable')==='true')return;
+      if(['ArrowRight',' ','PageDown'].includes(e.key)){e.preventDefault();this.next()}
+      else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();this.prev()}
+      else if(e.key==='Home')this.show(0); else if(e.key==='End')this.show(this.slides.length-1);
+      else if(e.key==='f'||e.key==='F'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
+    });
+    addEventListener('click',e=>{
+      if(e.target.closest('button,input,canvas,a,.edit-toggle,.edit-hotzone'))return;
+      (e.clientX/innerWidth>0.35)?this.next():this.prev();
+    });
+  }
+  touch(){
+    let x0=null;
+    addEventListener('touchstart',e=>x0=e.touches[0].clientX,{passive:true});
+    addEventListener('touchend',e=>{if(x0===null)return;const dx=e.changedTouches[0].clientX-x0;
+      if(Math.abs(dx)>50)dx<0?this.next():this.prev();x0=null},{passive:true});
+  }
+}
+const deck=new SlidePresentation();
+
+/* ===========================================
+   全局潜空间流形背景（漂移粒子 + 近邻连线）
+   =========================================== */
+(function(){
+  const cv=document.getElementById('bgfield'),ctx=cv.getContext('2d');
+  cv.width=1920;cv.height=1080;
+  const N=64,ps=[...Array(N)].map(()=>({x:Math.random()*1920,y:Math.random()*1080,
+    vx:(Math.random()-.5)*.4,vy:(Math.random()-.5)*.4}));
+  function loop(){
+    ctx.clearRect(0,0,1920,1080);
+    for(const p of ps){p.x+=p.vx;p.y+=p.vy;if(p.x<0||p.x>1920)p.vx*=-1;if(p.y<0||p.y>1080)p.vy*=-1}
+    for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){
+      const a=ps[i],b=ps[j],d=Math.hypot(a.x-b.x,a.y-b.y);
+      if(d<190){ctx.strokeStyle='rgba(57,230,208,'+(0.10*(1-d/190))+')';ctx.lineWidth=1;
+        ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}
+    }
+    for(const p of ps){ctx.fillStyle='rgba(120,220,255,.35)';ctx.beginPath();ctx.arc(p.x,p.y,1.8,0,7);ctx.fill()}
+    requestAnimationFrame(loop);
+  }
+  loop();
+})();
+
+/* ===========================================
+   编辑模式（悬停左上角 / 按 E 切换）
+   =========================================== */
+const editor={isActive:false,
+  toggle(){this.isActive=!this.isActive;document.body.classList.toggle('editing',this.isActive);
+    document.getElementById('editToggle').classList.toggle('active',this.isActive);
+    document.querySelectorAll('.pad h1,.pad h2,.pad h3,.pad p,.pad li,.big-stmt,.lead,.card td,.card th')
+      .forEach(el=>el.setAttribute('contenteditable',this.isActive));
+    if(!this.isActive)localStorage.setItem('wm-v2',document.querySelector('.deck-stage').innerHTML);
+  }};
+const hz=document.querySelector('.edit-hotzone'),et=document.getElementById('editToggle');
+let ht=null;
+et.addEventListener('click',()=>editor.toggle());
+hz.addEventListener('click',()=>editor.toggle());
+hz.addEventListener('mouseenter',()=>{clearTimeout(ht);et.classList.add('show')});
+hz.addEventListener('mouseleave',()=>{ht=setTimeout(()=>{if(!editor.isActive)et.classList.remove('show')},400)});
+et.addEventListener('mouseenter',()=>clearTimeout(ht));
+et.addEventListener('mouseleave',()=>{ht=setTimeout(()=>{if(!editor.isActive)et.classList.remove('show')},400)});
+document.addEventListener('keydown',e=>{
+  if((e.key==='e'||e.key==='E')&&e.target.getAttribute('contenteditable')!=='true')editor.toggle();
+});
+
+/* ===========================================
+   Demo 1：动作条件预测
+   =========================================== */
+let d1=null;
+function initDemo1(){
+  if(d1)return;
+  const cv=document.getElementById('cv1'),ctx=cv.getContext('2d');
+  const W=cv.width,H=cv.height,S=32;
+  const st={x:W/2,y:H/2,px:W/2,py:H/2,vx:0,vy:0,auto:false,noise:.15,keys:{}};
+  const nEl=document.getElementById('noise1'),nv=document.getElementById('n1v');
+  nEl.oninput=()=>{st.noise=+nEl.value;nv.textContent=(+nEl.value).toFixed(2)};
+  document.getElementById('reset1').onclick=()=>{st.x=st.px=W/2;st.y=st.py=H/2;st.vx=st.vy=0};
+  document.getElementById('auto1').onclick=e=>{st.auto=!st.auto;e.target.textContent=st.auto?'停止漫游':'自动漫游'};
+  cv.tabIndex=0;cv.onclick=()=>cv.focus();
+  cv.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){st.keys[e.key]=1;e.preventDefault();e.stopPropagation()}});
+  cv.addEventListener('keyup',e=>st.keys[e.key]=0);
+  const rnd=()=>Math.random()*2-1;
+  function step(){
+    let ax=0,ay=0;
+    if(st.auto){const t=Date.now()/650;ax=Math.cos(t)*3.4;ay=Math.sin(t*1.3)*3.4}
+    else{if(st.keys.ArrowLeft)ax=-3.4;if(st.keys.ArrowRight)ax=3.4;if(st.keys.ArrowUp)ay=-3.4;if(st.keys.ArrowDown)ay=3.4}
+    st.vx=st.vx*.8+ax;st.vy=st.vy*.8+ay;
+    st.x=Math.max(S,Math.min(W-S,st.x+st.vx));st.y=Math.max(S,Math.min(H-S,st.y+st.vy));
+    const nm=st.noise*30;
+    st.px=Math.max(S,Math.min(W-S,st.x+st.vx+rnd()*nm));
+    st.py=Math.max(S,Math.min(H-S,st.y+st.vy+rnd()*nm));
+  }
+  function grid(){ctx.strokeStyle='rgba(120,220,255,.05)';ctx.lineWidth=1;
+    for(let x=0;x<W;x+=48){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}
+    for(let y=0;y<H;y+=48){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}}
+  function draw(){
+    ctx.clearRect(0,0,W,H);grid();
+    const err=Math.hypot(st.px-st.x,st.py-st.y);
+    if(err>3){ctx.strokeStyle='rgba(255,194,77,.8)';ctx.lineWidth=2.5;ctx.setLineDash([6,6]);
+      ctx.beginPath();ctx.moveTo(st.x,st.y);ctx.lineTo(st.px,st.py);ctx.stroke();ctx.setLineDash([])}
+    ctx.fillStyle='rgba(77,141,255,.35)';ctx.strokeStyle='#4d8dff';ctx.lineWidth=2.5;
+    ctx.fillRect(st.px-S/2,st.py-S/2,S,S);ctx.strokeRect(st.px-S/2,st.py-S/2,S,S);
+    ctx.fillStyle='#39e6d0';ctx.fillRect(st.x-S/2,st.y-S/2,S,S);
+    ctx.fillStyle='rgba(233,242,255,.9)';ctx.font='18px "Space Mono",monospace';
+    ctx.fillText('预测误差 ‖s′-s‖ ≈ '+err.toFixed(1)+' px',20,32);
+  }
+  (function loop(){step();draw();d1=requestAnimationFrame(loop)})();
+}
+
+/* ===========================================
+   Demo 2：想象式 rollout
+   =========================================== */
+function initDemo2(){
+  const cv=document.getElementById('cv2'),ctx=cv.getContext('2d');
+  const W=cv.width,H=cv.height,g=.5,rest=.72,ground=H-28;
+  const vx=document.getElementById('vx'),vy=document.getElementById('vy'),hz2=document.getElementById('horizon');
+  const vxv=document.getElementById('vxv'),vyv=document.getElementById('vyv'),hv=document.getElementById('hv');
+  vx.oninput=()=>{vxv.textContent=(+vx.value).toFixed(1);render()};
+  vy.oninput=()=>{vyv.textContent=(+vy.value).toFixed(1);render()};
+  hz2.oninput=()=>{hv.textContent=hz2.value;render()};
+  function rollout(){
+    let x=70,y=ground-8,dx=+vx.value,dy=+vy.value;const pts=[];
+    for(let i=0;i<+hz2.value;i++){dy+=g;x+=dx;y+=dy;
+      if(y>ground){y=ground;dy=-dy*rest;dx*=.98}
+      if(x<10||x>W-10){dx=-dx;x=Math.max(10,Math.min(W-10,x))}
+      pts.push([x,y])}
+    return pts;
+  }
+  function render(){
+    ctx.clearRect(0,0,W,H);
+    ctx.strokeStyle='rgba(120,220,255,.05)';ctx.lineWidth=1;
+    for(let x=0;x<W;x+=48){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}
+    ctx.strokeStyle='rgba(255,110,169,.5)';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(0,ground);ctx.lineTo(W,ground);ctx.stroke();
+    const pts=rollout();
+    ctx.strokeStyle='rgba(57,230,208,.4)';ctx.lineWidth=2.5;ctx.beginPath();
+    pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();
+    pts.forEach((p,i)=>{const a=i/pts.length;ctx.fillStyle='rgba(57,230,208,'+(0.25+a*0.6)+')';
+      ctx.beginPath();ctx.arc(p[0],p[1],3.5,0,7);ctx.fill()});
+    if(pts.length){const l=pts[pts.length-1];
+      ctx.fillStyle='#ffc24d';ctx.beginPath();ctx.arc(l[0],l[1],9,0,7);ctx.fill();
+      ctx.fillStyle='rgba(233,242,255,.9)';ctx.font='18px "Space Mono",monospace';
+      ctx.fillText('想象 '+pts.length+' 步后落点 ≈ ('+l[0].toFixed(0)+', '+l[1].toFixed(0)+')',20,32)}
+    ctx.fillStyle='#39e6d0';ctx.beginPath();ctx.arc(70,ground-8,9,0,7);ctx.fill();
+  }
+  document.getElementById('launch2').onclick=()=>{
+    const full=+hz2.value;let n=1;
+    const id=setInterval(()=>{hz2.value=n;hv.textContent=n;render();if(++n>full)clearInterval(id)},16);
+  };
+  render();
+}
+</script>
+</body>
+</html>

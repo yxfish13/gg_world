@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Style A</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root{
+  --bg:#161616; --bg-grad:linear-gradient(135deg,#171717 0%,#2a2a2a 50%,#161616 100%);
+  --card:#FF5A1F; --ink:#fff; --ink-card:#161616; --muted:#8a8a8a;
+  --font-d:'Archivo Black',sans-serif; --font-b:'Space Grotesk',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#000}
+.deck-viewport{position:fixed;inset:0;overflow:hidden;background:#000}
+.deck-stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;
+  background:var(--bg-grad);font-family:var(--font-b);color:var(--ink);overflow:hidden}
+/* 结构性网格背景 */
+.grid-bg{position:absolute;inset:0;background-image:
+  linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px);
+  background-size:80px 80px}
+.num{position:absolute;top:80px;left:96px;font-family:var(--font-d);font-size:34px;color:var(--card)}
+.nav{position:absolute;top:88px;right:96px;font-size:20px;letter-spacing:.12em;color:var(--muted)}
+.nav b{color:var(--ink)}
+/* 主体：橙色焦点卡 */
+.card{position:absolute;left:96px;bottom:120px;width:1180px;background:var(--card);color:var(--ink-card);
+  padding:64px 72px 60px;border-radius:4px;box-shadow:0 40px 120px rgba(255,90,31,.25)}
+.kick{font-family:var(--font-b);font-weight:700;font-size:22px;letter-spacing:.28em;text-transform:uppercase;opacity:.75}
+.card h1{font-family:var(--font-d);font-size:132px;line-height:.94;margin:22px 0 8px;letter-spacing:-.02em}
+.card .en{font-family:var(--font-d);font-size:60px;line-height:1;opacity:.55}
+.card .sub{font-size:27px;font-weight:500;margin-top:30px;max-width:900px;line-height:1.5}
+/* 右下角信息块 */
+.meta{position:absolute;right:96px;bottom:130px;text-align:right;font-size:22px;color:var(--muted);line-height:1.9}
+.meta b{color:var(--card)}
+.chip{position:absolute;right:96px;top:170px;display:flex;gap:12px;flex-direction:column;align-items:flex-end}
+.chip span{border:1.5px solid rgba(255,255,255,.2);padding:8px 18px;border-radius:999px;font-size:18px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+  <main class="deck-stage" id="stage">
+    <div class="grid-bg"></div>
+    <div class="num">01</div>
+    <div class="nav"><b>世界模型</b> · 前沿 · 流派 · 展望</div>
+    <div class="chip">
+      <span>从 LLM 引入</span><span>三大流派</span><span>可交互 Demo</span>
+    </div>
+    <div class="card">
+      <div class="kick">内部技术分享 · 面向后端工程师</div>
+      <h1>世界模型</h1>
+      <div class="en">WORLD MODELS</div>
+      <div class="sub">它是一种模型，还是一个概念？为什么被视作通往 AGI 的必经之路——一次从 LLM 出发的直觉化拆解。</div>
+    </div>
+    <div class="meta">2026 · 内部 Tech Talk<br><b>预测 · 想象 · 规划</b></div>
+  </main>
+</div>
+<script>
+const st=document.getElementById('stage');
+function fit(){const f=Math.min(innerWidth/1920,innerHeight/1080);
+  st.style.transform=`translate(${(innerWidth-1920*f)/2}px,${(innerHeight-1080*f)/2}px) scale(${f})`}
+addEventListener('resize',fit);fit();
+</script>
+</body>
+</html>

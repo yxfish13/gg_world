@@ -1,0 +1,1455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>World Models — Team TechTalk</title>
+
+<!-- 字体：Outfit（几何无衬线，Google 气质）+ Noto Sans SC（中文） -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+
+<style>
+/* ===========================================
+   主题变量（谷歌色系）
+   =========================================== */
+:root {
+    --g-blue:   #4285F4;
+    --g-red:    #EA4335;
+    --g-yellow: #FBBC05;
+    --g-green:  #34A853;
+    --g-blue-d: #1a73e8;
+    --tint-blue:   #E8F0FE;
+    --tint-red:    #FCE8E6;
+    --tint-yellow: #FEF7E0;
+    --tint-green:  #E6F4EA;
+    --ink:   #202124;
+    --gray:  #5f6368;
+    --line:  #dadce0;
+    --paper: #ffffff;
+    --stage-bg: #202124;
+    --slide-bg: #ffffff;
+    --font-main: 'Outfit', 'Noto Sans SC', sans-serif;
+    --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: var(--font-main); color: var(--ink); }
+
+/* ===========================================
+   FIXED 16:9 STAGE: MANDATORY BASE STYLES
+   （viewport-base.css 全文）
+   =========================================== */
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+.deck-viewport {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+.deck-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    transform-origin: 0 0;
+    background: var(--slide-bg, #fff);
+}
+.slide {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--slide-bg, #fff);
+}
+.slide.active,
+.slide.visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+}
+img, video, canvas, svg {
+    max-width: 100%;
+    max-height: 100%;
+}
+.deck-controls {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 1000;
+}
+@media print {
+    html, body { width: 1920px; height: auto; overflow: visible; background: #fff; }
+    .deck-viewport { position: static; overflow: visible; background: #fff; }
+    .deck-stage { position: static; width: auto; height: auto; transform: none !important; background: none; }
+    .slide {
+        position: relative;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        width: 1920px; height: 1080px;
+        break-after: page; page-break-after: always;
+    }
+    .slide:last-child { break-after: auto; page-break-after: auto; }
+    .deck-controls { display: none !important; }
+    /* 打印时入场动画元素强制显示到最终状态 */
+    .reveal, .reveal-scale, .reveal-left { opacity: 1 !important; transform: none !important; }
+    #progressbar, .edit-hotzone, .edit-toggle, .edit-toolbar { display: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+    }
+}
+
+/* ===========================================
+   入场动画：.reveal 系列（激活 .visible 时触发）
+   =========================================== */
+.reveal, .reveal-scale, .reveal-left {
+    opacity: 0;
+    transition: opacity .65s var(--ease-out-expo), transform .65s var(--ease-out-expo);
+}
+.reveal { transform: translateY(36px); }
+.reveal-scale { transform: scale(.9); }
+.reveal-left { transform: translateX(-46px); }
+.slide.visible .reveal, .slide.visible .reveal-scale, .slide.visible .reveal-left {
+    opacity: 1; transform: none;
+}
+/* 逐个错峰出现 */
+.d1 { transition-delay: .08s; } .d2 { transition-delay: .18s; }
+.d3 { transition-delay: .28s; } .d4 { transition-delay: .38s; }
+.d5 { transition-delay: .48s; } .d6 { transition-delay: .58s; }
+.d7 { transition-delay: .68s; }
+
+/* ===========================================
+   通用版式组件
+   =========================================== */
+.pad { padding: 70px 96px 60px; height: 100%; display: flex; flex-direction: column; }
+/* 顶栏：四色圆点 + 章节名 */
+.topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.dots { display: flex; gap: 8px; }
+.dots i { width: 15px; height: 15px; border-radius: 50%; }
+.dots i:nth-child(1){background:var(--g-blue)} .dots i:nth-child(2){background:var(--g-red)}
+.dots i:nth-child(3){background:var(--g-yellow)} .dots i:nth-child(4){background:var(--g-green)}
+.topbar .crumb { display: flex; align-items: center; gap: 18px; font-size: 22px; color: var(--gray); font-weight: 500; }
+.topbar .sec { font-size: 22px; color: var(--gray); font-weight: 600; letter-spacing: .08em; }
+/* 标题 */
+h2.slide-title { font-size: 76px; font-weight: 900; line-height: 1.15; margin: 26px 0 10px; letter-spacing: .01em; }
+h2.slide-title .u { position: relative; white-space: nowrap; }
+h2.slide-title .u::after { /* 四色下划线 */
+    content: ""; position: absolute; left: 0; right: 0; bottom: 4px; height: 12px; border-radius: 6px; z-index: -1;
+    background: linear-gradient(90deg, var(--g-blue), var(--g-red), var(--g-yellow), var(--g-green));
+    opacity: .35;
+}
+.lede { font-size: 32px; color: var(--gray); font-weight: 500; margin-bottom: 8px; }
+.body-flex { flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 0; }
+/* 页脚页码 */
+.pagefoot {
+    position: absolute; bottom: 44px; left: 96px; right: 96px;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 20px; color: #9aa0a6; font-weight: 500;
+}
+/* 药丸标签 */
+.chip {
+    display: inline-flex; align-items: center; gap: 10px;
+    font-size: 24px; font-weight: 600; padding: 9px 26px; border-radius: 999px;
+}
+.chip.blue { background: var(--tint-blue); color: #1967D2; }
+.chip.red { background: var(--tint-red); color: #C5221F; }
+.chip.yellow { background: var(--tint-yellow); color: #B06000; }
+.chip.green { background: var(--tint-green); color: #137333; }
+/* 卡片 */
+.card {
+    background: #fff; border: 2px solid var(--line); border-radius: 28px; padding: 40px 44px;
+}
+.card.tblue { background: var(--tint-blue); border-color: transparent; }
+.card.tred { background: var(--tint-red); border-color: transparent; }
+.card.tyellow { background: var(--tint-yellow); border-color: transparent; }
+.card.tgreen { background: var(--tint-green); border-color: transparent; }
+.card h3 { font-size: 36px; font-weight: 800; margin-bottom: 14px; }
+.card p { font-size: 26px; color: var(--gray); line-height: 1.6; }
+.card .big-ic { font-size: 52px; display: block; margin-bottom: 18px; }
+/* 要点列表（少字大号，演讲型） */
+ul.points { list-style: none; }
+ul.points li {
+    position: relative; padding-left: 46px; font-size: 30px; line-height: 1.55;
+    margin-bottom: 30px; color: var(--ink);
+}
+ul.points li::before {
+    content: ""; position: absolute; left: 4px; top: 14px; width: 18px; height: 18px; border-radius: 50%;
+}
+ul.points li:nth-child(4n+1)::before { background: var(--g-blue); }
+ul.points li:nth-child(4n+2)::before { background: var(--g-red); }
+ul.points li:nth-child(4n+3)::before { background: var(--g-yellow); }
+ul.points li:nth-child(4n+4)::before { background: var(--g-green); }
+ul.points b { font-weight: 800; }
+.tb { color: var(--g-blue-d); font-weight: 800; } .tr { color: #C5221F; font-weight: 800; }
+.ty { color: #B06000; font-weight: 800; } .tg { color: #137333; font-weight: 800; }
+/* 图片 */
+.shot { border-radius: 24px; object-fit: cover; box-shadow: 0 18px 50px rgba(32,33,36,.18); }
+.imgcap { font-size: 20px; color: #9aa0a6; margin-top: 16px; font-weight: 500; }
+/* 大引言 */
+.quotebox {
+    border-left: 10px solid var(--g-blue); background: var(--tint-blue);
+    border-radius: 0 24px 24px 0; padding: 34px 44px; font-size: 30px; line-height: 1.6;
+}
+.quotebox .who { display: block; margin-top: 14px; font-size: 23px; color: var(--gray); }
+/* 表格 */
+table.cmp { width: 100%; border-collapse: collapse; }
+table.cmp th { font-size: 25px; color: var(--gray); text-align: left; font-weight: 700; padding: 18px 20px; border-bottom: 3px solid var(--ink); }
+table.cmp td { font-size: 25.5px; padding: 21px 20px; border-bottom: 2px solid var(--line); line-height: 1.45; vertical-align: top; }
+table.cmp td:first-child { font-weight: 800; white-space: nowrap; }
+/* demo 布局 */
+.demo-flex { flex: 1; display: flex; gap: 40px; min-height: 0; align-items: stretch; }
+.demo-canvas-card {
+    background: #fff; border: 2px solid var(--line); border-radius: 28px; padding: 22px;
+    display: flex; align-items: center; justify-content: center; flex: 1;
+}
+.demo-side { width: 520px; display: flex; flex-direction: column; gap: 22px; }
+.demo-side .card { padding: 26px 30px; }
+.demo-side .card p { font-size: 23px; }
+.gbtn {
+    font-family: var(--font-main); font-size: 25px; font-weight: 700; color: #fff;
+    background: var(--g-blue-d); border: none; border-radius: 999px; padding: 15px 34px; cursor: pointer;
+}
+.gbtn.ghost { background: #fff; color: var(--g-blue-d); border: 2px solid var(--line); }
+.gbtn:active { transform: translateY(1px); }
+.ctl-row { display: flex; align-items: center; gap: 14px; font-size: 23px; color: var(--gray); }
+input[type=range] { flex: 1; accent-color: var(--g-blue-d); height: 8px; }
+.stat { font-size: 24px; color: var(--gray); line-height: 1.7; font-variant-numeric: tabular-nums; }
+.stat b { color: var(--ink); }
+
+/* 右上角 Material 装饰形状（低调版，用于内容页角落） */
+.corner-deco { position: absolute; pointer-events: none; }
+
+/* ===========================================
+   演示控制条（舞台之外的 UI）
+   =========================================== */
+.deck-controls {
+    display: flex; gap: 14px; align-items: center;
+    background: rgba(32,33,36,.82); border-radius: 999px; padding: 8px 20px;
+    color: #fff; font-family: var(--font-main); font-size: 15px;
+    opacity: 0; transition: opacity .3s;
+}
+body:hover .deck-controls { opacity: 1; }
+.deck-controls button { background: none; border: none; color: #fff; font-size: 17px; cursor: pointer; padding: 4px 8px; }
+#progressbar { position: fixed; left: 0; top: 0; height: 5px; z-index: 1001; width: 0;
+    background: linear-gradient(90deg, var(--g-blue), var(--g-red), var(--g-yellow), var(--g-green)); transition: width .3s; }
+
+/* ===========================================
+   行内编辑（E 键或左上角热区）
+   =========================================== */
+.edit-hotzone { position: fixed; top: 0; left: 0; width: 80px; height: 80px; z-index: 10000; cursor: pointer; }
+.edit-toggle {
+    position: fixed; top: 18px; left: 18px; z-index: 10001;
+    font-size: 22px; background: #fff; border: 1px solid var(--line); border-radius: 12px;
+    padding: 8px 12px; cursor: pointer;
+    opacity: 0; pointer-events: none; transition: opacity .3s ease;
+}
+.edit-toggle.show, .edit-toggle.active { opacity: 1; pointer-events: auto; }
+.edit-toolbar {
+    position: fixed; top: 18px; left: 84px; z-index: 10001; display: none; gap: 8px;
+}
+.edit-toolbar.active { display: flex; }
+.edit-toolbar button {
+    font-family: var(--font-main); font-size: 15px; background: #202124; color: #fff;
+    border: none; border-radius: 10px; padding: 8px 14px; cursor: pointer;
+}
+body.editing .slide.active [data-edit] { outline: 2px dashed rgba(66,133,244,.7); outline-offset: 4px; cursor: text; }
+</style>
+</head>
+<body>
+
+<div id="progressbar"></div>
+
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage">
+
+<!-- ════════════════ S1 封面 ════════════════ -->
+<section class="slide title-slide active">
+    <!-- 右侧 Material 几何装饰 -->
+    <div class="corner-deco" style="right:0; top:0; width:900px; height:1080px;">
+        <div class="reveal-scale d2" style="position:absolute; right:-190px; top:-190px; width:660px; height:660px; border-radius:50%; background:var(--g-blue);"></div>
+        <div class="reveal-scale d3" style="position:absolute; right:150px; top:150px; width:300px; height:300px; border-radius:70px; background:var(--g-yellow); transform:rotate(14deg);"></div>
+        <div class="reveal-scale d4" style="position:absolute; right:180px; top:590px; width:380px; height:190px; border-radius:190px 190px 0 0; background:var(--g-green);"></div>
+        <div class="reveal-scale d5" style="position:absolute; right:610px; top:690px; width:215px; height:215px; border-radius:50%; background:var(--g-red);"></div>
+        <div class="reveal-scale d6" style="position:absolute; right:80px; top:850px; width:330px; height:230px; border-radius:50% 0 60px 60px; background:var(--tint-blue);"></div>
+    </div>
+    <div class="pad">
+        <div class="topbar reveal d1">
+            <div class="crumb"><div class="dots"><i></i><i></i><i></i><i></i></div><span data-edit>TechTalk · Team Tech Sharing · 2026.07</span></div>
+        </div>
+        <div style="margin-top:190px;">
+            <div class="chip blue reveal d2" data-edit>● World Models Deep Dive</div>
+            <h1 class="reveal d3" style="font-size:170px; font-weight:900; line-height:1.08; margin-top:52px;" data-edit><b style="color:var(--g-blue)">W</b><b style="color:var(--g-red)">o</b><b style="color:var(--g-yellow)">r</b><b style="color:var(--g-green)">l</b><b style="color:var(--g-blue)">d</b> Models</h1>
+            <div class="reveal d4" style="font-size:52px; color:var(--gray); font-weight:600; margin-top:50px;" data-edit>Representation · Prediction · Planning</div>
+            <div class="reveal d5" style="font-size:30px; color:#9aa0a6; font-weight:500; margin-top:26px;" data-edit>From the LLM's next token to the world's next moment<br>Why video generation is only its ② Prediction slot · 20 + 10 min</div>
+        </div>
+    </div>
+    <div class="pagefoot"><span data-edit>WORLD MODELS · TECHTALK</span><span>01 / 24</span></div>
+</section>
+
+<!-- ════════════════ S2 议程 ════════════════ -->
+<section class="slide">
+    <div class="pad">
+        <div class="topbar"><div class="crumb"><div class="dots"><i></i><i></i><i></i><i></i></div></div><span class="sec">AGENDA</span></div>
+        <h2 class="slide-title reveal d1" data-edit>Agenda: one triad · two tracks · two demos</h2>
+        <div class="body-flex">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:34px;">
+                <div class="card tblue reveal d2"><span class="big-ic">🧭</span><h3 data-edit>PART 1 · Defining the Triad ⭐</h3><p data-edit>World model = <b>① Representation + ② Prediction + ③ Planning</b>. We set up the three slots first, then answer <b>which slot LLMs actually miss</b>.</p></div>
+                <div class="card tred reveal d3"><span class="big-ic">🗺️</span><h3 data-edit>PART 2 · Placing the Tracks</h3><p data-edit>First <b>world generation</b> (Sora / Genie / Marble — all in slot ②), then <b>agent training</b> (SIMA / JEPA / Dreamer — filling slot ③).</p></div>
+                <div class="card tyellow reveal d4"><span class="big-ic">🏭</span><h3 data-edit>PART 3 · Industry Adoption</h3><p data-edit>Robotics, autonomous driving, content &amp; games, wearables: which industries get <b>rewritten first</b>.</p></div>
+                <div class="card tgreen reveal d5"><span class="big-ic">🔭</span><h3 data-edit>PART 4 · Debates · Risks · Outlook</h3><p data-edit>The pixels-vs-latent-space fight, plus the <b>system-level hallucination</b> risk unique to world models.<br><b>Two interactive demos along the way</b>.</p></div>
+            </div>
+        </div>
+    </div>
+    <div class="pagefoot"><span>WORLD MODELS · TECHTALK</span><span>02 / 24</span></div>
+</section>
+
+<!-- ════════════════ S3 LLM 的本质 + 文本是影子（合并页） ════════════════ -->
+<section class="slide">
+    <div class="pad">
+        <div class="topbar"><div class="crumb"><div class="dots"><i></i><i></i><i></i><i></i></div></div><span class="sec">PART 1 · STARTING FROM LLMs</span></div>
+        <h2 class="slide-title reveal d1" data-edit>LLMs learn the <span class="u">world's shadow</span></h2>
+        <div class="body-flex">
+            <div style="display:flex; gap:60px; align-items:center;">
+                <div style="flex:1.2;">
+                    <div class="reveal-scale d2" style="background:var(--tint-blue); border-radius:30px; padding:34px 46px; text-align:center; margin-bottom:30px;">
+                        <div style="font-size:56px; font-weight:800; color:#1967D2;" data-edit>P( next token | context )</div>
+                        <div style="font-size:25px; color:var(--gray); margin-top:14px;" data-edit>This single objective, at sufficient scale, shaped the LLMs we use every day</div>
+                    </div>
+                    <ul class="points">
+                        <li class="reveal d2" data-edit>But physics, space, and causality are mostly <b>never written down</b> — nobody spells out every detail of “the cup falls when you let go”.</li>
+                        <li class="reveal d3" data-edit>LLMs “talk” brilliantly, yet lack <span class="tr">physical intuition and foresight</span> — exactly what robots and self-driving cars need most.</li>
+                    </ul>
+                    <div class="quotebox reveal d4" style="margin-top:20px;" data-edit>
+                        “Today's LLMs are <b>wordsmiths in the dark</b> — eloquent, but without grounded experience of the world.”
+                        <span class="who">— Fei-Fei Li (founder of World Labs / mother of ImageNet), 2025</span>
+                    </div>
+                </div>
+                <!-- 影子示意图 -->
+                <div class="reveal-scale d3" style="width:560px; text-align:center;">
+                    <svg width="540" height="560" viewBox="0 0 540 560">
+                        <rect x="90" y="20" width="360" height="170" rx="28" fill="#E6F4EA"/>
+                        <text x="270" y="85" font-size="34" font-weight="800" fill="#137333" text-anchor="middle" font-family="Outfit,Noto Sans SC">Real world 🌍</text>
+                        <text x="270" y="135" font-size="24" fill="#5f6368" text-anchor="middle" font-family="Outfit,Noto Sans SC">physics · space · causality</text>
+                        <path d="M 270 190 L 270 250" stroke="#9aa0a6" stroke-width="5" stroke-linecap="round"/>
+                        <path d="M 255 235 L 270 252 L 285 235" fill="none" stroke="#9aa0a6" stroke-width="5" stroke-linecap="round"/>
+                        <text x="300" y="230" font-size="22" fill="#9aa0a6" font-family="Outfit,Noto Sans SC">lossy compression</text>
+                        <rect x="90" y="260" width="360" height="120" rx="28" fill="#FEF7E0"/>
+                        <text x="270" y="313" font-size="30" font-weight="800" fill="#B06000" text-anchor="middle" font-family="Outfit,Noto Sans SC">Internet text 📚</text>
+                        <text x="270" y="352" font-size="22" fill="#5f6368" text-anchor="middle" font-family="Outfit,Noto Sans SC">a low-bandwidth projection</text>
+                        <path d="M 270 380 L 270 440" stroke="#9aa0a6" stroke-width="5" stroke-linecap="round"/>
+                        <path d="M 255 425 L 270 442 L 285 425" fill="none" stroke="#9aa0a6" stroke-width="5" stroke-linecap="round"/>
+                        <rect x="90" y="450" width="360" height="100" rx="28" fill="#E8F0FE"/>
+                        <text x="270" y="497" font-size="30" font-weight="800" fill="#1967D2" text-anchor="middle" font-family="Outfit,Noto Sans SC">LLM 🤖</text>
+                        <text x="270" y="532" font-size="22" fill="#5f6368" text-anchor="middle" font-family="Outfit,Noto Sans SC">learns the shadow's patterns</text>
+                    </svg>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="pagefoot"><span>WORLD MODELS · TECHTALK</span><span>04 / 24</span></div>
+</section>
+
+<!-- ════════════════ S5 人脑模拟器 ════════════════ -->
+<section class="slide">
+    <div class="pad">
+        <div class="topbar"><div class="crumb"><div class="dots"><i></i><i></i><i></i><i></i></div></div><span class="sec">PART 1 · THE INSPIRATION</span></div>
+        <h2 class="slide-title reveal d1" data-edit>Your brain ships with a <span class="u">“simulator”</span></h2>
+        <div class="body-flex">
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:34px; margin-bottom:44px;">
+                <div class="card tblue reveal d2"><span class="big-ic">🏀</span><h3 data-edit>Catching a ball</h3><p data-edit>You don't parse every frame before reacting — the brain <b>predicts the trajectory ahead</b>, and the hand is already there.</p></div>
+                <div class="card tyellow reveal d3"><span class="big-ic">🚗</span><h3 data-edit>Parking in reverse</h3><p data-edit>Before turning the wheel, you've already <b>rehearsed</b> how the tail will swing — hit or miss, one thought tells you.</p></div>
+                <div class="card tgreen reveal d4"><span class="big-ic">♟️</span><h3 data-edit>Chess / architecture</h3><p data-edit>“If I move here, how will they reply?” — <b>rolling out several futures in imagination</b> before acting.</p></div>
+            </div>
+            <div class="quotebox reveal d5" style="border-color:var(--g-green); background:var(--tint-green);" data-edit>
+                Cognitive science calls it a <b>mental model</b>. <b style="color:#137333;">A world model = giving AI the same “simulator in your head”.</b>
+                <span class="who">The idea goes back to Kenneth Craik, 1943; in AI it was ignited by Ha &amp; Schmidhuber's 2018 paper “World Models”.</span>
+            </div>
+        </div>
+    </div>
+    <div class="pagefoot"><span>WORLD MODELS · TECHTALK</span><span>05 / 24</span></div>
+</section>
+
+<!-- ════════════════ S5.5 一切的底图：那个循环（已前移至 PART 1） ════════════════ -->
+<section class="slide">
+    <div class="pad">
+        <div class="topbar"><div class="crumb"><div class="dots"><i></i><i></i><i></i><i></i></div></div><span class="sec">PART 1 · ⭐ THE COMMON MAP</span></div>
+        <h2 class="slide-title reveal d1" data-edit>One diagram <span class="u">under every debate</span></h2>
+        <div class="body-flex">
+            <div style="display:flex; gap:56px; align-items:center;">
+                <!-- POMDP 循环图 -->
+                <div class="reveal-scale d2" style="flex:1.18;">
+                    <svg width="930" height="570" viewBox="0 0 820 560" style="max-width:100%;">
+                        <!-- 智能体 -->
+                        <rect x="60" y="200" width="270" height="160" rx="28" fill="#E8F0FE"/>
+                        <text x="195" y="262" font-size="38" font-weight="800" fill="#1967D2" text-anchor="middle" font-family="Outfit,Noto Sans SC">Agent 🤖</text>
+                        <text x="195" y="308" font-size="22" fill="#5f6368" text-anchor="middle" font-family="Outfit,Noto Sans SC">human / robot / software</text>
+                        <!-- 世界状态 -->
+                        <rect x="490" y="200" width="270" height="160" rx="28" fill="#E6F4EA"/>
+                        <text x="625" y="256" font-size="38" font-weight="800" fill="#137333" text-anchor="middle" font-family="Outfit,Noto Sans SC">World state 🌍</text>
+                        <text x="625" y="298" font-size="21" fill="#5f6368" text-anchor="middle" font-family="Outfit,Noto Sans SC">pose · velocity · physics</text>
+                        <text x="625" y="330" font-size="20" fill="#9aa0a6" text-anchor="middle" font-family="Outfit,Noto Sans SC">complete, yet never visible</text>
+                        <!-- 动作（上行） -->
+                        <path d="M 330 240 C 410 150, 410 150, 490 240" fill="none" stroke="#FBBC05" stroke-width="7" stroke-linecap="round"/>
+                        <path d="M 470 216 L 493 241 L 461 245" fill="#FBBC05"/>
+                        <rect x="345" y="96" width="130" height="52" rx="26" fill="#FEF7E0"/>
+                        <text x="410" y="131" font-size="27" font-weight="800" fill="#B06000" text-anchor="middle" font-family="Outfit,Noto Sans SC">action a</text>
+                        <!-- 观测（下行） -->
+                        <path d="M 490 320 C 410 410, 410 410, 330 320" fill="none" stroke="#EA4335" stroke-width="7" stroke-linecap="round"/>
+                        <path d="M 350 344 L 327 319 L 359 315" fill="#EA4335"/>
+                        <rect x="337" y="412" width="146" height="52" rx="26" fill="#FCE8E6"/>
+                        <text x="410" y="447" font-size="27" font-weight="800" fill="#C5221F" text-anchor="middle" font-family="Outfit,Noto Sans SC">obs. o</text>
+                        <text x="410" y="502" font-size="21" fill="#9aa0a6" text-anchor="middle" font-family="Outfit,Noto Sans SC">pixels / sensor readings — a partial projection of the state</text>
+                    </svg>
+                </div>
+                <div style="width:610px;">
+                    <ul class="points">
+                        <li class="reveal d3" data-edit>Older than every technique here: RL textbooks (Sutton &amp; Barto) have drawn it for decades — formally, a <b>POMDP</b>.</li>
+                        <li class="reveal d4" data-edit><span class="tg">State</span> is the world's underlying truth (<b>never fully seen</b>); <span class="tr">observation</span> is the agent's partial projection; <span class="ty">action</span> is its response.</li>
+                        <li class="reveal d5" data-edit>A world model <b>rebuilds, on the agent's side, an internal picture of the world from incomplete observations</b> — the “simulator in your head” lives here.</li>
+                    </ul>
+                    <div class="quotebox reveal d5" style="margin-top:16px; padding:16px 30px; border-color:var(--g-blue);" data-edit>
+                        Every debate ahead is about <b style="color:#1967D2;">where in this loop to model, and at what fidelity</b>.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="pagefoot"><span>WORLD MODELS · TECHTALK</span><span></span></div>
+</section>
+
+<!-- ════════════════ S6 定义 ════════════════ -->
+<section class="slide">
+    <div class="pad">
+        <div class="topbar"><div class="crumb"><div class="dots"><i></i><i></i><i></i><i></i></div></div><span class="sec">PART 1 · DEFINITION</span></div>
+        <h2 class="slide-title reveal d1" data-edit>A function that <span class="u">rolls the world forward</span></h2>
+        <div class="body-flex">
+            <!-- 输入输出流程图（Google 色块） -->
+            <div class="reveal-scale d2" style="display:flex; align-items:center; gap:30px; justify-content:center; margin-bottom:60px;">
+                <div style="display:flex; flex-direction:column; gap:22px;">
+                    <div style="background:var(--tint-green); border-radius:24px; padding:28px 42px; text-align:center;">
+                        <div style="font-size:32px; font-weight:800; color:#137333;">Current state s<sub>t</sub></div>
+                        <div style="font-size:22px; color:var(--gray); margin-top:6px;">frames / sensors / scene</div>
+                    </div>
+                    <div style="background:var(--tint-yellow); border-radius:24px; padding:28px 42px; text-align:center;">
+                        <div style="font-size:32px; font-weight:800; color:#B06000;">Action a<sub>t</sub></div>
+                        <div style="font-size:22px; color:var(--gray); margin-top:6px;">steer / grasp / keys (optional)</div>
+                    </div>
+                </div>
+                <div style="font-size:56px; color:#9aa0a6;">→</div>
+                <div style="background:var(--g-blue); border-radius:32px; padding:56px 66px; text-align:center; box-shadow:0 18px 46px rgba(66,133,244,.35);">
+                    <div style="font-size:52px; font-weight:900; color:#fff;">World model f</div>
+                    <div style="font-size:23px; color:#E8F0FE; margin-top:10px;">the learned “rules of how the world runs”</div>
+                </div>
+                <div style="font-size:56px; color:#9aa0a6;">→</div>
+                <div style="background:var(--tint-red); border-radius:24px; padding:36px 46px; text-align:center;">
+                    <div style="font-size:32px; font-weight:800; color:#C5221F;">Future states ŝ<sub>t+1</sub> ŝ<sub>t+2</sub> …</div>
+                    <div style="font-size:22px; color:var(--gray); margin-top:6px;">the world's next moment (+ optional reward)</div>
+                </div>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:26px;">
+                <div class="card tblue reveal d3" style="padding:26px 30px;">
+                    <div class="chip blue" style="margin-bottom:12px;">① Representation</div>
+                    <p style="font-size:24px;" data-edit><b>What</b> is in the environment, <b>where</b> things are, how they relate. Compress observations into one internal state.</p>
+                </div>
+                <div class="card tyellow reveal d4" style="padding:26px 30px;">
+                    <div class="chip yellow" style="margin-bottom:12px;">② Prediction</div>
+                    <p style="font-size:24px;" data-edit>If I push the cup or open a door, <b>how does the world change</b>. Includes counterfactuals: “what if…”.</p>
+                </div>
+                <div class="card tgreen reveal d5" style="padding:26px 30px;">
+                    <div class="chip green" style="margin-bottom:12px;">③ Planning</div>
+                    <p style="font-size:24px;" data-edit>Knowing what will happen, <b>what should I do</b>. Prediction must truly plug into decisions.</p>
+                </div>
+            </div>
+            <div class="quotebox reveal d6" style="margin-top:26px; padding:18px 34px; font-size:24px; line-height:1.5;" data-edit>
+                Exactly the split in the 2018 “World Models” paper: <b>V (vision — compress into state) + M (memory — predict the next step) + C (control — pick actions in imagination)</b>.
+                <b style="color:#1967D2;">Miss any slot, and you only have a component.</b>
+                <span class="who">Ha &amp; Schmidhuber, 2018; three-trait framing after the GuiGu101 podcast “A Complete Guide to World Models”</span>
+            </div>
+        </div>
+    </div>
+    <div class="pagefoot"><span>WORLD MODELS · TECHTALK</span><span>06 / 24</span></div>
+</section>
+
+<!-- ════════════════ S6.5 LLM vs 世界模型（用三元组当标尺） ════════════════ -->
+<section class="slide">
+    <div class="pad">
+        <div class="topbar"><div class="crumb"><div class="dots"><i></i><i></i><i></i><i></i></div></div><span class="sec">PART 1 · ⭐ THE MOST-CONFUSED PAGE</span></div>
+        <h2 class="slide-title reveal d1" data-edit>Versus LLMs: <span class="u">which slot differs</span></h2>
+        <div class="body-flex">
+            <table class="cmp reveal d2">
+                <tr><th></th><th>LLM</th><th>World model</th></tr>
+                <tr><td><b>Predicts</b></td><td>The next token — the most plausible sequence in language</td><td><b>What the world looks like next second</b> — frame, action, state</td></tr>
+                <tr><td><b>Data diet</b></td><td>Mostly text, <span class="tr">static</span></td><td>Video / sensors / action outcomes — <span class="tg">dynamic, sequential</span></td></tr>
+                <tr><td><b>Outputs</b></td><td>Language, images, content</td><td>Future-state predictions, behavior simulation, <b>action plans</b></td></tr>
+                <tr><td><b>How it learns</b></td><td><span class="tr">Indirectly</span>, via language — a “knowledge container”</td><td><span class="tg">Directly</span>, via interaction and rollout — it predicts and intervenes</td></tr>
+                <tr><td><b>Best for</b></td><td>Chat, writing, translation, Q&amp;A</td><td>Robots, self-driving, physics sim, decision systems</td></tr>
+            </table>
+            <div class="quotebox reveal d3" style="margin-top:26px; border-color:var(--g-yellow); background:var(--tint-yellow);" data-edit>
+                ⚠️ <b>Why does video generation feel like “just another LLM”?</b> Same playbook —
+                LLMs learn text statistics to predict the next token; video models learn visual patterns to predict the next frame. Both are <b>scale-driven</b>.
+                <b style="color:#B06000;">The difference: video natively carries motion and gravity, so it sees the world more directly than text — yet it still fills only the ② Prediction slot.</b>
+            </div>
+        </div>
+    </div>
+    <div class="pagefoot"><span>WORLD MODELS · TECHTALK</span><span></span></div>
+</section>
+
+<!-- ════════════════ S7 角色 vs 实现（核心澄清） ════════════════ -->
+<section class="slide">
+    <div class="pad">
+        <div class="topbar"><div class="crumb"><div class="dots"><i></i><i></i><i></i><i></i></div></div><span class="sec">PART 1 · ⭐ THE KEY SLIDE</span></div>
+        <h2 class="slide-title reveal d1" data-edit>It's a <span class="u">“role”</span>, not a specific network</h2>
+        <div class="body-flex">
+            <div style="display:flex; gap:56px; align-items:center;">
+                <div style="flex:1;">
+                    <ul class="points">
+                        <li class="reveal d2" data-edit>A world model is <b>defined by function</b>: understand the present, roll out the future — that's playing the role. <span class="tb">Orthogonal to any architecture</span>.</li>
+                        <li class="reveal d3" data-edit>Backend analogy: <b>“database” is a role</b>; MySQL / PG / Redis are implementations. World model is to AI what the storage layer is to system architecture.</li>
+                        <li class="reveal d4" data-edit>Why the constant mix-up? Because today's strongest implementations <span class="tg">happen to be “LLM-style”</span> (Transformers / diffusion models pretrained on massive video).</li>
+                        <li class="reveal d5" data-edit>You could even say: <span class="ty">an LLM is an (incomplete) world model of the “text world”</span> — it rolls out stories and code, just not physics.</li>
+                    </ul>
+                </div>
+                <!-- 接口/实现示意 -->
+                <div class="reveal-scale d3" style="width:640px;">
+                    <div style="background:var(--g-blue); border-radius:28px; padding:34px; text-align:center; color:#fff;">
+                        <div style="font-size:36px; font-weight:900;">World model (role / interface)</div>
+                        <div style="font-size:22px; margin-top:8px; color:#E8F0FE;">Contract: (state, action) → future</div>
+                    </div>
+                    <div style="display:flex; justify-content:center; margin:6px 0;"><svg width="480" height="52"><path d="M 240 0 L 60 46 M 240 0 L 180 46 M 240 0 L 300 46 M 240 0 L 420 46" stroke="#9aa0a6" stroke-width="3"/></svg></div>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+                        <div style="background:var(--tint-red); border-radius:20px; padding:20px; text-align:center;"><b style="font-size:25px; color:#C5221F;">Diffusion model</b><div style="font-size:20px; color:var(--gray);">Sora / Cosmos</div></div>
+                        <div style="background:var(--tint-blue); border-radius:20px; padding:20px; text-align:center;"><b style="font-size:25px; color:#1967D2;">Autoregressive Transformer</b><div style="font-size:20px; color:var(--gray);">Genie 3</div></div>
+                        <div style="background:var(--tint-green); border-radius:20px; padding:20px; text-align:center;"><b style="font-size:25px; color:#137333;">Latent-space predictor</b><div style="font-size:20px; color:var(--gray);">V-JEPA 2</div></div>
+                        <div style="background:var(--tint-yellow); border-radius:20px; padding:20px; text-align:center;"><b style="font-size:25px; color:#B06000;">RNN / 3D representation</b><div style="font-size:20px; color:var(--gray);">Dreamer / Marble</div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="pagefoot"><span>WORLD MODELS · TECHTALK</span><span>07 / 24</span></div>
+</section>
+
+<!-- ════════════════ S7.5 定义边界：有严格定义吗 ════════════════ -->
+<section class="slide">
+    <div class="pad">
+        <div class="topbar"><div class="crumb"><div class="dots"><i></i><i></i><i></i><i></i></div></div><span class="sec">PART 1 · DEFINITION BOUNDARIES</span></div>
+        <h2 class="slide-title reveal d1" data-edit>Clearing up <span class="u">three common misconceptions</span></h2>
+        <div class="lede reveal d1" style="font-size:28px; margin:0 0 18px;" data-edit>Academia still has no strict definition everyone accepts — but these three things are explicitly <b>not required</b>.</div>
+        <div class="body-flex">
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:26px;">
+                <div class="card tred reveal d2" style="padding:28px 32px;">
+                    <h3 style="font-size:29px;" data-edit>❌ Must render visuals</h3>
+                    <p style="font-size:23px;" data-edit>“Representation” is <b>modality-agnostic</b> — pixels, point clouds, text, or pure abstract vectors.<br><br>
+                    Counterexample: <b>MuZero</b> (DeepMind, 2019) runs its world model in a <b>purely abstract latent space</b> — vectors that are neither pixels nor human-readable — and still wins Go and Atari.<br><br>
+                    <span class="tr">“World model = video” is only a default because the video track went viral.</span></p>
+                </div>
+                <div class="card tyellow reveal d3" style="padding:28px 32px;">
+                    <h3 style="font-size:29px;" data-edit>❌ Needs a physics engine attached</h3>
+                    <p style="font-size:23px;" data-edit>Quite the opposite — the field's <b>entire premise</b>: physics should be <b>learned</b>, not <b>hand-written</b>.<br><br>
+                    Game engines / CARLA are hand-coded physics; they can't generalize to real-world complexity.<br><br>
+                    <span class="ty">It can also sit as a module inside a bigger model</span> — Li Auto MindVLA-o1 embeds a latent world model in a VLA as a “visual chain of thought”.</p>
+                </div>
+                <div class="card tgreen reveal d4" style="padding:28px 32px;">
+                    <h3 style="font-size:29px;" data-edit>❌ Mutually exclusive with LLMs</h3>
+                    <p style="font-size:23px;" data-edit>LLM + chain of thought <b>counts as a coarse world model</b>: “cup pushed off the edge → it falls” is a rollout in symbol space; models trained only on chess records <b>spontaneously form board-state representations</b>.<br><br>
+                    <span class="tg">But not enough for physical AI</span>: ① qualitative only, no trajectories; ② long rollouts drift; ③ no sensors or actuators — <b>saying it ≠ doing it</b>.</p>
+                </div>
+            </div>
+            <div class="quotebox reveal d5" style="margin-top:24px; padding:18px 34px; font-size:24px; line-height:1.5;" data-edit>
+                So the debate was never “is / isn't”, but <b style="color:#1967D2;">in which state space, and at what fidelity, to model the world</b>. LLMs are coarse, symbol-level world models; the tracks ahead fill in the <b>high-fidelity, perception-level part</b>.
+            </div>
+        </div>
+    </div>
+    <div class="pagefoot"><span>WORLD MODELS · TECHTALK</span><span></span></div>
+</section>
+
+<!-- ════════════════ S8 简史 ════════════════ -->
+<section class="slide">
+    <div class="pad">
+        <div class="topbar"><div class="crumb"><div class="dots"><i></i><i></i><i></i><i></i></div></div><span class="sec">PART 1 · A BRIEF HISTORY</span></div>
+        <h2 class="slide-title reveal d1" data-edit>30 years: from bench to storm center</h2>
+        <div class="body-flex">
+            <!-- 横向时间轴 -->
+            <div class="reveal d2" style="position:relative; margin:40px 0 60px;">
+                <div style="position:absolute; left:0; right:0; top:26px; height:8px; border-radius:4px; background:linear-gradient(90deg, var(--g-blue), var(--g-red), var(--g-yellow), var(--g-green));"></div>
+                <div style="display:flex; justify-content:space-between; position:relative;">
+                    <div style="width:260px;"><div style="width:30px;height:30px;border-radius:50%;background:var(--g-blue);border:6px solid #fff;box-shadow:0 0 0 3px var(--g-blue);margin:12px 0 22px;"></div><b style="font-size:28px;">1991 · Dyna</b><p style="font-size:22px;color:var(--gray);line-height:1.5;margin-top:8px;">Sutton: generate experience from a learned model</p></div>
+                    <div style="width:260px;"><div style="width:30px;height:30px;border-radius:50%;background:var(--g-red);border:6px solid #fff;box-shadow:0 0 0 3px var(--g-red);margin:12px 0 22px;"></div><b style="font-size:28px;">2018 · World Models</b><p style="font-size:22px;color:var(--gray);line-height:1.5;margin-top:8px;">Ha &amp; Schmidhuber: AI first “learns to drive in a dream”</p></div>
+                    <div style="width:260px;"><div style="width:30px;height:30px;border-radius:50%;background:var(--g-yellow);border:6px solid #fff;box-shadow:0 0 0 3px var(--g-yellow);margin:12px 0 22px;"></div><b style="font-size:28px;">2024 · The Sora Moment</b><p style="font-size:22px;color:var(--gray);line-height:1.5;margin-top:8px;">“Video generation = world simulator” goes mainstream</p></div>
+                    <div style="width:260px;"><div style="width:30px;height:30px;border-radius:50%;background:var(--g-green);border:6px solid #fff;box-shadow:0 0 0 3px var(--g-green);margin:12px 0 22px;"></div><b style="font-size:28px;">2025 · Full Breakout</b><p style="font-size:22px;color:var(--gray);line-height:1.5;margin-top:8px;">Genie 3 · V-JEPA 2 · Cosmos · Marble</p></div>
+                    <div style="width:260px;"><div style="width:30px;height:30px;border-radius:50%;background:var(--g-blue);border:6px solid #fff;box-shadow:0 0 0 3px var(--g-blue);margin:12px 0 22px;"></div><b style="font-size:28px;">2026 · Year of Products</b><p style="font-size:22px;color:var(--gray);line-height:1.5;margin-top:8px;">Project Genie public beta · mass adoption in cars</p></div>
+                </div>
+            </div>
+            <!-- 2018 vs 今天：真实参考图对比 -->
+            <div style="display:flex; gap:40px; align-items:center;">
+                <div class="reveal d3" style="flex:1; display:flex; gap:30px; align-items:center; background:var(--tint-yellow); border-radius:28px; padding:30px 40px;">
+                    <img src="assets/worldmodels2018.jpg" alt="World-model visual quality in 2018" style="width:300px; border-radius:18px;">
+                    <div>
+                        <b style="font-size:30px;" data-edit>This was a “world model” in 2018</b>
+                        <p style="font-size:24px; color:var(--gray); margin-top:10px; line-height:1.55;" data-edit>A blurry 64×64 race car — seven years later, photoreal worlds you can roam in real time.<br>Same arc as LLMs: obscurity → GPT moment → capital rush.</p>
+                        <div class="imgcap">Source: worldmodels.github.io (Ha &amp; Schmidhuber, 2018)</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="pagefoot"><span>WORLD MODELS · TECHTALK</span><span>08 / 24</span></div>
+</section>
+
+<!-- ════════════════ S9 价值 ════════════════ -->
+<section class="slide">
+    <div class="pad">
+        <div class="topbar"><div class="crumb"><div class="dots"><i></i><i></i><i></i><i></i></div></div><span class="sec">PART 1 · WHY IT MATTERS</span></div>
+        <h2 class="slide-title reveal d1" data-edit>Core value: <span class="u">fail in imagination, not reality</span></h2>
+        <div class="body-flex">
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:34px;">
+                <div class="card tblue reveal d2"><span class="big-ic">🛡️</span><h3 data-edit>Trial-and-error in imagination</h3><p data-edit>One real crash is hugely costly; ten thousand crashes in the “simulator in your head” cost ≈ 0. <b>Safe, cheap, parallel</b>.</p></div>
+                <div class="card tyellow reveal d3"><span class="big-ic">🏭</span><h3 data-edit>An infinite data factory</h3><p data-edit>Real data is pricey and long-tail scarce (a jaywalker in a rainstorm). World models <b>generate rare scenes on demand</b> — Tesla: “500 years of driving experience in one day”.</p></div>
+                <div class="card tgreen reveal d4"><span class="big-ic">✅</span><h3 data-edit>A closed-loop test track</h3><p data-edit>New builds needn't rely on road tests alone: drop them into generated worlds to <b>run adversarial safety scenarios</b>. Wayve runs this as validation infrastructure.</p></div>
+            </div>
+            <div class="quotebox reveal d5" style="margin-top:44px;" data-edit>
+                Further out: only with “what happens if I do this” rehearsal can AI <b>think before acting</b> — LeCun and Fei-Fei Li both call it
+                <b style="color:#1967D2;">the necessary path to physical intelligence, after language</b>.
+            </div>
+        </div>
+    </div>
+    <div class="pagefoot"><span>WORLD MODELS · TECHTALK</span><span>09 / 24</span></div>
+</section>
+
+<!-- ════════════════ S10 Demo 1 ════════════════ -->
+<section class="slide">
+    <div class="pad">
+        <div class="topbar"><div class="crumb"><div class="dots"><i></i><i></i><i></i><i></i></div></div><span class="sec">DEMO 1 · INTERACTIVE</span></div>
+        <h2 class="slide-title reveal d1" style="font-size:64px;" data-edit>How hard is predicting the world? Errors snowball</h2>
+        <div class="demo-flex reveal d2" style="margin-top:20px;">
+            <div class="demo-canvas-card"><canvas id="cv1" width="1150" height="640"></canvas></div>
+            <div class="demo-side">
+                <div class="card"><p data-edit><b style="color:var(--ink);">How to play</b>: <span class="tg">green</span> is real physics; <span class="tr">red</span> is the world model's prediction (a tiny error each step). Watch how fast they part ways.</p></div>
+                <div class="card">
+                    <div class="ctl-row"><span style="white-space:nowrap;">Per-step error</span><input type="range" id="noise1" min="0" max="10" step="1" value="3"><b id="noiseVal1" style="color:var(--g-blue-d); font-size:26px;">3‰</b></div>
+                    <div style="height:16px;"></div>
+                    <div class="ctl-row"><button class="gbtn" id="btnReset1">Restart</button><button class="gbtn ghost" id="btnPause1">Pause</button></div>
+                </div>
+                <div class="card stat" id="stat1">Predicted <b>0</b> steps · drift <b>0</b> px</div>
+                <div class="card tblue"><p data-edit>💡 Like LLMs, world models roll forward <b>autoregressively</b> — a 3‰ per-step error compounds into a totally different future. That's why <b>long-horizon consistency</b> is problem No. 1.</p></div>
+            </div>
+        </div>
+    </div>
+    <div class="pagefoot"><span>WORLD MODELS · TECHTALK</span><span>10 / 24</span></div>
+</section>
+
+<!-- ════════════════ S11b 三元组归位 ════════════════ -->
+<section class="slide">
+    <div class="pad">
+        <div class="topbar"><div class="crumb"><div class="dots"><i></i><i></i><i></i><i></i></div></div><span class="sec">PART 2 · ⭐⭐ THE BACKBONE</span></div>
+        <h2 class="slide-title reveal d1" data-edit>Placing each track <span class="u">into the three slots</span></h2>
+        <div class="lede reveal d1" style="font-size:27px; margin:0 0 12px;" data-edit>Nearly all the buzz crowds into the middle slot — which is why, at first glance, “world model = video generation”.</div>
+        <div class="body-flex" style="justify-content:flex-start; padding-bottom:78px;">
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:24px;">
+                <div class="card tblue reveal d2">
+                    <div class="chip blue" style="margin-bottom:12px;">① Representation</div>
+                    <h3 data-edit>The most lacking slot</h3>
+                    <p data-edit>Needs <b>explicit structure</b>: where objects are, geometric relations, computable by programs.<br><br>
+                    <b style="color:#1967D2;">Who's on it</b>: Marble / World Labs (3D gen)<br>
+                    <b style="color:#1967D2;">Hard part</b>: 3D data is <b>an order of magnitude</b> scarcer than video — capture is slow and pricey.</p>
+                </div>
+                <div class="card tyellow reveal d3" style="border:3px solid var(--g-yellow);">
+                    <div class="chip yellow" style="margin-bottom:12px;">② Prediction ⭐ hottest</div>
+                    <h3 data-edit>The most crowded spot</h3>
+                    <p data-edit>Predict the next frame. <b>Results are visible</b> — and sell instantly to film, ads, games.<br><br>
+                    <b style="color:#B06000;">Who's on it</b>: Sora · Genie 3 · Veo · Kling<br>
+                    <b style="color:#B06000;">The cost</b>: understanding is <b>buried in the weights</b> — ask where the occluded wheel sits, and it can't answer.</p>
+                </div>
+                <div class="card tgreen reveal d4">
+                    <div class="chip green" style="margin-bottom:12px;">③ Planning</div>
+                    <h3 data-edit>The real purpose</h3>
+                    <p data-edit>Let AI <b>act</b> in the world: explore, try, fail, finish tasks.<br><br>
+                    <b style="color:#137333;">Who's on it</b>: SIMA 2 (leveling up in virtual worlds) · JEPA · Dreamer · VLA<br>
+                    <b style="color:#137333;">Stuck on</b>: mostly narrow lab settings — unproven at real deployment complexity.</p>
+                </div>
+            </div>
+            <div class="quotebox reveal d5" style="margin-top:12px; padding:12px 30px; font-size:22px; line-height:1.45; border-color:var(--g-yellow); background:var(--tint-yellow);" data-edit>
+                Next up, in order: <b>how “world generation” pushes slot ② to the limit</b> (video, then 3D),
+                <b>then how “agent training” fills slot ③</b>. <b style="color:#B06000;">Generating a world is the entrance, not the destination.</b>
+                <span class="who">Three-layer framing: Yiqi Zhao (Meta) · GuiGu101 podcast “A Complete Guide to World Models”; taxonomy also in World Labs, 2026.06</span>
+            </div>
+        </div>
+    </div>
+    <div class="pagefoot"><span>WORLD MODELS · TECHTALK</span><span></span></div>
+</section>
+
+<!-- ════════════════ S11c 表示格是硬骨头 ════════════════ -->
+<section class="slide">
+    <div class="pad">
+        <div class="topbar"><div class="crumb"><div class="dots"><i></i><i></i><i></i><i></i></div></div><span class="sec">PART 2 · ⭐⭐ THE CORE CLAIM</span></div>
+        <h2 class="slide-title reveal d1" data-edit>Why <span class="u">slot ① Representation</span> is the hard part</h2>
+        <div class="lede reveal d1" data-edit>Slot ② is the hottest — but to truly serve decisions, there is no way around slot ①.</div>
+        <div class="body-flex">
+            <div class="reveal d2" style="background:var(--g-green); border-radius:26px; padding:34px 44px; color:#fff; box-shadow:0 18px 46px rgba(52,168,83,.32); margin-bottom:34px;">
+                <b style="font-size:31px;">Language abstracts the world, pixels project it — geometry / physics / dynamics ARE the world</b>
+                <p style="font-size:25px; line-height:1.6; margin-top:10px; color:#E6F4EA;" data-edit>Once structure and laws are truly built, you can <b style="color:#fff;">project down into pixels for humans, or into action consequences for agents</b>; the reverse fails — generating frames can't recover structure, and planning alone can't recover laws. <b style="color:#fff;">That's why Representation is the hub — and why it's the least discussed and hardest to build.</b></p>
+            </div>
+            <!-- 硬问题 -->
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:20px;">
+                <div class="card reveal d3" style="padding:24px 28px;"><b style="font-size:24px;">📉 Scarcest data</b><p style="font-size:21px; margin-top:8px;" data-edit>3D data with geometry, material, and physics labels is <b>orders of magnitude</b> scarcer than the internet video slot ② feeds on.</p></div>
+                <div class="card reveal d4" style="padding:24px 28px;"><b style="font-size:24px;">🕳️ sim-to-real gap</b><p style="font-size:21px; margin-top:8px;" data-edit>Behavior in simulation never quite matches reality — the old problem hasn't gone away.</p></div>
+                <div class="card reveal d5" style="padding:24px 28px;"><b style="font-size:24px;">⚠️ New generative risks</b><p style="font-size:21px; margin-top:8px;" data-edit>AI-generated geometry <b>looks right</b> yet can self-intersect or botch scale, yielding absurd physics.</p></div>
+                <div class="card reveal d6" style="padding:24px 28px;"><b style="font-size:24px;">💸 Multi-physics is pricey</b><p style="font-size:21px; margin-top:8px;" data-edit>Rigid + soft bodies + fluid + cloth interacting at once costs orders of magnitude more than single physics.</p></div>
+            </div>
+        </div>
+    </div>
+    <div class="pagefoot"><span>WORLD MODELS · TECHTALK</span><span></span></div>
+</section>
+
+<!-- ════════════════ S12 流派① Sora ════════════════ -->
+<section class="slide">
+    <div class="pad">
+        <div class="topbar"><div class="crumb"><div class="dots"><i></i><i></i><i></i><i></i></div></div><span class="sec">PART 2 · WORLD GENERATION · VIDEO TRACK</span></div>
+        <h2 class="slide-title reveal d1" data-edit>Sora: video model = <span class="u">world simulator?</span></h2>
+        <div class="body-flex">
+            <div style="display:flex; gap:56px; align-items:center;">
+                <div style="flex:1;">
+                    <ul class="points">
+                        <li class="reveal d2" data-edit><b>The claim (OpenAI, 2024)</b>: slice video into <span class="tr">spacetime patches</span> (video tokens) and train at scale — object permanence, lighting, collisions <b>emerge with scale</b>.</li>
+                        <li class="reveal d3" data-edit><b>Sora 2 (2025)</b>: visibly better physics — a missed shot now bounces off the rim instead of “teleporting in”. Kling and Veo race on the same track.</li>
+                        <li class="reveal d4" data-edit><b>Positioning</b>: first to push “<span class="tb">generation = simulation</span>” to the masses. But its understanding is <b>buried in the weights</b> — ask “how long is this car, where's the hidden wheel?” and it can't say. <span class="tr">Slot ② Prediction pushed to the limit; slot ① Representation left empty</span>.</li>
+                    </ul>
+                </div>
+                <!-- 时空 patch 示意 -->
+                <div class="reveal-scale d3" style="width:600px;">
+                    <div style="display:flex; gap:18px; justify-content:center;">
+                        <div style="width:170px; height:110px; border-radius:16px; background:var(--tint-red); position:relative; overflow:hidden;">
+                            <div style="position:absolute; inset:0; background:linear-gradient(rgba(234,67,53,.25) 1.5px, transparent 1.5px), linear-gradient(90deg, rgba(234,67,53,.25) 1.5px, transparent 1.5px); background-size:34px 28px;"></div>
+                            <div style="position:absolute; left:26px; top:62px; width:26px; height:26px; border-radius:50%; background:var(--g-yellow);"></div>
+                        </div>
+                        <div style="width:170px; height:110px; border-radius:16px; background:var(--tint-red); position:relative; overflow:hidden;">
+                            <div style="position:absolute; inset:0; background:linear-gradient(rgba(234,67,53,.25) 1.5px, transparent 1.5px), linear-gradient(90deg, rgba(234,67,53,.25) 1.5px, transparent 1.5px); background-size:34px 28px;"></div>
+                            <div style="position:absolute; left:76px; top:36px; width:26px; height:26px; border-radius:50%; background:var(--g-yellow);"></div>
+                        </div>
+                        <div style="width:170px; height:110px; border-radius:16px; border:3px dashed var(--g-red); position:relative;">
+                            <div style="position:absolute; left:120px; top:20px; width:26px; height:26px; border-radius:50%; background:var(--g-yellow); opacity:.45;"></div>
+                            <div style="position:absolute; bottom:8px; width:100%; text-align:center; font-size:19px; color:#C5221F; font-weight:700;">generate t+1</div>
+                        </div>
+                    </div>
+                    <div style="text-align:center; margin:22px 0;"><span style="font-size:40px; color:#9aa0a6;">↓</span></div>
+                    <div style="background:var(--g-red); color:#fff; border-radius:22px; padding:26px; text-align:center;">
+                        <b style="font-size:30px;">Diffusion Transformer (DiT)</b>
+                        <div style="font-size:22px; margin-top:6px; color:#FCE8E6;">Scale ↑ ⇒ physical realism ↑ (a ceiling? → see the debate slide)</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="pagefoot"><span>WORLD MODELS · TECHTALK</span><span>12 / 24</span></div>
+</section>
+
+<!-- ════════════════ S13 流派① Genie 3 ════════════════ -->
+<section class="slide">
+    <div class="pad">
+        <div class="topbar"><div class="crumb"><div class="dots"><i></i><i></i><i></i><i></i></div></div><span class="sec">PART 2 · WORLD GENERATION · VIDEO TRACK</span></div>
+        <h2 class="slide-title reveal d1" data-edit>Genie 3: from “watching” to <span class="u">“walking in”</span></h2>
+        <div class="body-flex">
+            <div style="display:flex; gap:50px; align-items:center;">
+                <div class="reveal-scale d2" style="flex:1.15;">
+                    <img src="assets/genie3.jpg" alt="An interactive world generated by Genie 3" class="shot" style="width:100%; max-height:640px;">
+                    <div class="imgcap" data-edit>A world prompted in one sentence, roamed with arrow keys — every frame from a neural net · Source: Google DeepMind blog</div>
+                </div>
+                <div style="width:640px;">
+                    <ul class="points">
+                        <li class="reveal d3" data-edit><b>First real-time interactive general world model</b>: 720p / 24fps — walk away, look back, the scene is still there (minutes-level memory).</li>
+                        <li class="reveal d4" data-edit><b>No game engine, no physics code</b> — every rule is “learned” from data. <span class="tb">Productized as Project Genie in 2026.01</span>.</li>
+                        <li class="reveal d5" data-edit><b>Not just play</b>: Waymo builds driving simulation on it; generated worlds are a <span class="tg">free training ground</span> for agents and robots.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="pagefoot"><span>WORLD MODELS · TECHTALK</span><span>13 / 24</span></div>
+</section>
+
+<!-- ════════════════ S14 流派② Marble ════════════════ -->
+<section class="slide">
+    <div class="pad">
+        <div class="topbar"><div class="crumb"><div class="dots"><i></i><i></i><i></i><i></i></div></div><span class="sec">PART 2 · WORLD GENERATION · 3D TRACK</span></div>
+        <h2 class="slide-title reveal d1" data-edit>Marble: <span class="u">geometry comes first</span> (Fei-Fei Li)</h2>
+        <div class="body-flex">
+            <div style="display:flex; gap:50px; align-items:center;">
+                <div style="width:660px;">
+                    <ul class="points">
+                        <li class="reveal d2" data-edit><b>The bet</b>: video generation is a “2D illusion”; the real world is 3D — World Labs leads with <span class="ty">explicit 3D scene generation</span> (Gaussian splatting / mesh).</li>
+                        <li class="reveal d3" data-edit><b>Marble</b>: text / image → <b>persistent, editable, exportable</b> 3D worlds — game-engine ready, robot-sim ready. Commercial since 2026.02.</li>
+                        <li class="reveal d4" data-edit><b>Vs. generative video</b>: geometric consistency is <span class="tg">guaranteed by construction</span> (the scene simply exists); the price is less open-endedness.</li>
+                    </ul>
+                </div>
+                <div class="reveal-scale d3" style="flex:1;">
+                    <div style="display:flex; flex-direction:column; gap:22px;">
+                        <img src="assets/marble-forest.jpg" alt="A mushroom-forest 3D world generated by Marble" class="shot" style="width:100%; height:330px;">
+                        <img src="assets/marble-foyer.jpg" alt="A Victorian-foyer 3D world generated by Marble" class="shot" style="width:100%; height:280px;">
+                    </div>
+                    <div class="imgcap" data-edit>Roamable 3D scenes generated from a single image · Source: World Labs blog (Marble)</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="pagefoot"><span>WORLD MODELS · TECHTALK</span><span>14 / 24</span></div>
+</section>
+
+<!-- ════════════════ S15 流派③ JEPA ════════════════ -->
+<section class="slide">
+    <div class="pad">
+        <div class="topbar"><div class="crumb"><div class="dots"><i></i><i></i><i></i><i></i></div></div><span class="sec">PART 2 · AGENT TRAINING · LEARN STRUCTURE DIRECTLY</span></div>
+        <h2 class="slide-title reveal d1" data-edit>JEPA: <span class="u">no pixels, just the essence</span> (LeCun)</h2>
+        <div class="body-flex">
+            <div style="display:flex; gap:56px; align-items:center; margin-bottom:30px;">
+                <div style="flex:1;">
+                    <ul class="points">
+                        <li class="reveal d2" data-edit><b>The insight</b>: if the goal is decisions, <b>why paint the world first?</b> Predicting every pixel of a drifting leaf is impossible and unnecessary — brains predict at the <span class="tg">abstract level</span>. Approach: predict in embedding space, <b>skip pixel generation</b> — an order of magnitude cheaper.</li>
+                        <li class="reveal d3" data-edit><b>V-JEPA 2 (Meta 2025, open source)</b>: self-supervised pretraining on <span class="tb">1M hours of video</span> + just <span class="tb">62 hours</span> of robot data → <b>zero-shot grasping</b> in unseen settings.</li>
+                        <li class="reveal d4" data-edit><b>The move</b>: LeCun left Meta to found AMI Labs — a <span class="tr">$1.03B seed round</span> (Europe's largest ever), all-in on this track.</li>
+                    </ul>
+                </div>
+                <!-- 像素 vs 潜空间 对比小图 -->
+                <div class="reveal-scale d3" style="width:560px;">
+                    <div style="background:var(--tint-red); border-radius:22px; padding:24px 30px; margin-bottom:20px;">
+                        <b style="font-size:26px; color:#C5221F;">Generative: compute every pixel 💸</b>
+                        <div style="display:flex; gap:6px; margin-top:14px;">
+                            <div style="flex:1; height:56px; border-radius:10px; background:linear-gradient(rgba(234,67,53,.3) 2px, transparent 2px), linear-gradient(90deg, rgba(234,67,53,.3) 2px, transparent 2px); background-size:14px 14px; background-color:#fff;"></div>
+                        </div>
+                    </div>
+                    <div style="background:var(--tint-green); border-radius:22px; padding:24px 30px;">
+                        <b style="font-size:26px; color:#137333;">JEPA: predict one semantic vector 🎯</b>
+                        <div style="margin-top:14px; font-family:monospace; font-size:24px; background:#fff; border-radius:10px; padding:14px 20px; color:#137333;">[0.3, -1.2, 0.8, … ]</div>
+                    </div>
+                </div>
+            </div>
+            <div class="reveal d5">
+                <img src="assets/vjepa2.png" alt="Meta's physical-world benchmark pipeline" style="width:100%; max-height:250px; object-fit:contain; border:2px solid var(--line); border-radius:20px; background:#fff; padding:10px;">
+                <div class="imgcap" data-edit>Meta's companion physical-reasoning benchmark (CausalVQA): probing physical causality · Source: Meta AI blog</div>
+            </div>
+        </div>
+    </div>
+    <div class="pagefoot"><span>WORLD MODELS · TECHTALK</span><span>15 / 24</span></div>
+</section>
+
+<!-- ════════════════ S16 流派④ Dreamer ════════════════ -->
+<section class="slide">
+    <div class="pad">
+        <div class="topbar"><div class="crumb"><div class="dots"><i></i><i></i><i></i><i></i></div></div><span class="sec">PART 2 · AGENT TRAINING · TRAIN IN IMAGINATION</span></div>
+        <h2 class="slide-title reveal d1" data-edit>Dreamer: train the policy <span class="u">inside a “dream”</span></h2>
+        <div class="body-flex">
+            <div style="display:flex; gap:50px; align-items:center;">
+                <div class="reveal-scale d2" style="flex:1;">
+                    <img src="assets/dreamerv3.png" alt="DreamerV3 spans 150+ tasks" class="shot" style="width:100%; max-height:560px; object-fit:cover;">
+                    <div class="imgcap" data-edit>One set of hyperparameters sweeps 150+ tasks · Source: danijar.com (DreamerV3 project page)</div>
+                </div>
+                <div style="width:680px;">
+                    <ul class="points">
+                        <li class="reveal d3" data-edit><b>The purest bloodline</b>: here the world model <span class="tb">is not the product — it's the policy's sparring partner</span>. The policy trains entirely on imagined trajectories.</li>
+                        <li class="reveal d4" data-edit><b>Milestone (Nature 2025)</b>: no human data, no hyperparameter tuning — <span class="tg">learns from scratch to mine diamonds in Minecraft</span>, hierarchical planning over thousands of steps.</li>
+                        <li class="reveal d5" data-edit><b>The lesson</b>: massive data-efficiency gains — the methodological root of today's “world model + RL” cloud training at car makers.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="pagefoot"><span>WORLD MODELS · TECHTALK</span><span>16 / 24</span></div>
+</section>
+
+<!-- ════════════════ S17 对比表 ════════════════ -->
+<section class="slide">
+    <div class="pad">
+        <div class="topbar"><div class="crumb"><div class="dots"><i></i><i></i><i></i><i></i></div></div><span class="sec">PART 2 · RECAP</span></div>
+        <h2 class="slide-title reveal d1" data-edit>Track cheat sheet · <span class="u">collapsing boundaries</span></h2>
+        <div class="body-flex">
+            <table class="cmp reveal d2">
+                <tr><th style="padding:12px 20px; font-size:23px;">Track</th><th style="padding:12px 20px; font-size:23px;">Slots covered</th><th style="padding:12px 20px; font-size:23px;">Predicts</th><th style="padding:12px 20px; font-size:23px;">Flagships</th><th style="padding:12px 20px; font-size:23px;">Strength</th><th style="padding:12px 20px; font-size:23px;">Weakness</th></tr>
+                <tr><td style="padding:13px 20px; font-size:23px;"><span class="tr">Video gen</span></td><td style="padding:13px 20px; font-size:23px;"><span class="ty">② Pred.</span></td><td style="padding:13px 20px; font-size:23px;">Future pixel frames</td><td style="padding:13px 20px; font-size:23px;">Sora 2 · Genie 3 · Kling</td><td style="padding:13px 20px; font-size:23px;">Photoreal, rides data dividend</td><td style="padding:13px 20px; font-size:23px;">Buried in weights, no decisions</td></tr>
+                <tr><td style="padding:13px 20px; font-size:23px;"><span class="ty">3D gen</span></td><td style="padding:13px 20px; font-size:23px;"><span class="tb">① Repr. + ② Pred.</span></td><td style="padding:13px 20px; font-size:23px;">Explicit 3D scenes</td><td style="padding:13px 20px; font-size:23px;">Marble · RTFM</td><td style="padding:13px 20px; font-size:23px;">Geometry-consistent, exportable</td><td style="padding:13px 20px; font-size:23px;">3D data scarce, costly</td></tr>
+                <tr><td style="padding:13px 20px; font-size:23px;"><span class="tg">Latent JEPA</span></td><td style="padding:13px 20px; font-size:23px;"><span class="tg">③ Planning</span></td><td style="padding:13px 20px; font-size:23px;">Abstract state vectors</td><td style="padding:13px 20px; font-size:23px;">V-JEPA 2</td><td style="padding:13px 20px; font-size:23px;">Compute-light, direct to decisions</td><td style="padding:13px 20px; font-size:23px;">Not visualizable</td></tr>
+                <tr><td style="padding:13px 20px; font-size:23px;"><span class="tb">Model-based RL</span></td><td style="padding:13px 20px; font-size:23px;"><span class="tg">③ Planning</span></td><td style="padding:13px 20px; font-size:23px;">Latent states + rewards</td><td style="padding:13px 20px; font-size:23px;">DreamerV3 · TD-MPC2</td><td style="padding:13px 20px; font-size:23px;">Extreme data efficiency</td><td style="padding:13px 20px; font-size:23px;">Small models, narrow domains</td></tr>
+                <tr><td style="padding:13px 20px; font-size:23px;"><span class="tg">Virtual-world leveling</span></td><td style="padding:13px 20px; font-size:23px;"><span class="tg">③ Planning</span></td><td style="padding:13px 20px; font-size:23px;">— (consumes worlds)</td><td style="padding:13px 20px; font-size:23px;">SIMA 2 (Gemini core)</td><td style="padding:13px 20px; font-size:23px;">Cross-env generalization</td><td style="padding:13px 20px; font-size:23px;">Relies on world quality</td></tr>
+            </table>
+            <div class="reveal d3" style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:20px; margin-top:14px;">
+                <div class="card" style="border-color:var(--g-red); padding:14px 20px;">
+                    <div class="chip red" style="margin-bottom:8px;">② → ③ Into planning</div>
+                    <p style="font-size:20px; line-height:1.4;" data-edit>Several robotics labs have shown: <b>pretrained video predictors can be the backbone for joint “world + action” prediction</b>.</p>
+                </div>
+                <div class="card" style="border-color:var(--g-green); padding:14px 20px;">
+                    <div class="chip green" style="margin-bottom:8px;">② → ① Into representation</div>
+                    <p style="font-size:20px; line-height:1.4;" data-edit>One Marble model <b>outputs Gaussian splats (for humans) and collision meshes (for physics engines) at once</b>.</p>
+                </div>
+                <div class="card" style="border-color:var(--g-blue); padding:14px 20px;">
+                    <div class="chip blue" style="margin-bottom:8px;">All: passive → interactive</div>
+                    <p style="font-size:20px; line-height:1.4;" data-edit>Predictors now <b>take action conditioning</b>; <b>Genie 3 × SIMA 2</b> drops agents into live-generated worlds to level up.</p>
+                </div>
+            </div>
+            <div class="quotebox reveal d4" style="margin-top:12px; padding:10px 28px; font-size:21px; line-height:1.4; border-color:var(--g-yellow); background:var(--tint-yellow);" data-edit>
+                <b>Endgame: a “unified world model”</b> — photoreal frames, physically accurate structure, and action planning in one, <b style="color:#B06000;">switching outputs per downstream need</b>. Blockers: data imbalance, and “optimized for looks” sacrificing robot-grade precision.
+            </div>
+        </div>
+    </div>
+    <div class="pagefoot"><span>WORLD MODELS · TECHTALK</span><span>17 / 24</span></div>
+</section>
+
+<!-- ════════════════ S18 产业·自动驾驶 ════════════════ -->
+<section class="slide">
+    <div class="pad">
+        <div class="topbar"><div class="crumb"><div class="dots"><i></i><i></i><i></i><i></i></div></div><span class="sec">PART 3 · INDUSTRY ADOPTION</span></div>
+        <h2 class="slide-title reveal d1" data-edit>Self-driving: <span class="u">the fiercest battlefield</span></h2>
+        <div class="body-flex">
+            <div style="display:flex; gap:50px; align-items:center;">
+                <div class="reveal-scale d2" style="flex:1.2;">
+                    <img src="assets/gaia3.jpg" alt="Wayve GAIA-3: same scene under different weather and times of day" class="shot" style="width:100%; max-height:600px;">
+                    <div class="imgcap" data-edit>One intersection, generated sunny / dusk / night / overcast — for closed-loop evaluation and rare-scene training · Source: Wayve (GAIA-3)</div>
+                </div>
+                <div style="width:620px;">
+                    <ul class="points">
+                        <li class="reveal d3" data-edit><b>Tesla</b>: a neural World Simulator sharing a brain with Optimus — “<span class="tb">500 years of driving experience in a day</span>”.</li>
+                        <li class="reveal d4" data-edit><b>Wayve GAIA-3</b> (15B): the world model upgraded from training tool to <span class="tr">validation infrastructure</span>.</li>
+                        <li class="reveal d5" data-edit><b>Broad adoption in China</b>: NIO NWM in production, Li Auto MindVLA-o1, Xiaomi's world-model framework; Waymo builds its own sim on Genie 3.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="pagefoot"><span>WORLD MODELS · TECHTALK</span><span>18 / 24</span></div>
+</section>
+
+<!-- ════════════════ S19 产业·机器人与游戏 ════════════════ -->
+<section class="slide">
+    <div class="pad">
+        <div class="topbar"><div class="crumb"><div class="dots"><i></i><i></i><i></i><i></i></div></div><span class="sec">PART 3 · INDUSTRY ADOPTION</span></div>
+        <h2 class="slide-title reveal d1" data-edit>Robots &amp; games: <span class="u">the base of Physical AI</span></h2>
+        <div class="body-flex">
+            <div style="display:flex; gap:50px; align-items:center;">
+                <div style="width:640px;">
+                    <ul class="points">
+                        <li class="reveal d2" data-edit><b>NVIDIA Cosmos</b>: open world-foundation-model platform, <span class="tg">2M+ downloads</span>; Cosmos 3 unifies “reasoning + generation + action” on 20T tokens; the Edge build runs <span class="tb">4B params on a single GPU</span>.</li>
+                        <li class="reveal d3" data-edit><b>The playbook</b>: synthesize training data + let robots <b>rehearse in sim before real hardware</b> — trial-and-error cost shifts from broken hardware to GPU hours.</li>
+                        <li class="reveal d4" data-edit><b>Games / agents</b>: Project Genie turns text into playable worlds; generated worlds become an <span class="ty">infinite gym</span> for agents.</li>
+                    </ul>
+                </div>
+                <div class="reveal-scale d3" style="flex:1;">
+                    <img src="assets/cosmos.jpg" alt="NVIDIA Cosmos 3: for autonomous driving and robotics" class="shot" style="width:100%; max-height:560px;">
+                    <div class="imgcap" data-edit>One world-model platform serving cars and humanoid robots alike · Source: NVIDIA (Cosmos)</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="pagefoot"><span>WORLD MODELS · TECHTALK</span><span>19 / 24</span></div>
+</section>
+
+<!-- ════════════════ S20 Demo 2 ════════════════ -->
+<section class="slide">
+    <div class="pad">
+        <div class="topbar"><div class="crumb"><div class="dots"><i></i><i></i><i></i><i></i></div></div><span class="sec">DEMO 2 · INTERACTIVE</span></div>
+        <h2 class="slide-title reveal d1" style="font-size:64px;" data-edit>Mental map ≠ real world: the sim-to-real gap</h2>
+        <div class="demo-flex reveal d2" style="margin-top:20px;">
+            <div class="demo-canvas-card"><canvas id="cv2" width="1150" height="640"></canvas></div>
+            <div class="demo-side">
+                <div class="card"><p data-edit><b style="color:var(--ink);">The setup</b>: 🤖's mental map holds <b>only half the walls</b>. <span class="tr">Red dashed boxes</span> are walls it doesn't know about.</p></div>
+                <div class="card"><div class="ctl-row"><button class="gbtn" id="btnPlan2">🧠 Imagine → Act</button><button class="gbtn ghost" id="btnReset2">New map</button></div></div>
+                <div class="card stat" id="stat2">Replanned in imagination: <b>0</b><br>Wall hits in reality: <b style="color:#C5221F">0</b></div>
+                <div class="card tyellow"><p data-edit>💡 The loop: <b>hit a blind spot → write it into the model → replan</b>. An imperfect model can't “think first” in one shot, but <b>every reality check corrects it</b> — that's the sim-to-real gap.</p></div>
+            </div>
+        </div>
+    </div>
+    <div class="pagefoot"><span>WORLD MODELS · TECHTALK</span><span>20 / 24</span></div>
+</section>
+
+<!-- ════════════════ S21 争论 ════════════════ -->
+<section class="slide">
+    <div class="pad">
+        <div class="topbar"><div class="crumb"><div class="dots"><i></i><i></i><i></i><i></i></div></div><span class="sec">PART 4 · DEBATES</span></div>
+        <h2 class="slide-title reveal d1" data-edit>The <span class="u">unsettled track wars</span></h2>
+        <div class="body-flex">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:28px; margin-bottom:30px;">
+                <div class="card reveal d2" style="padding:30px 36px;"><h3 style="font-size:30px;" data-edit>⚔️ Pixel camp vs. latent camp</h3><p style="font-size:24px;" data-edit>OpenAI / DeepMind: generate pixels, trade scale for emergence. LeCun: “pixel-level modeling is doomed.” <b>Both sides have hard results; no verdict yet.</b></p></div>
+                <div class="card reveal d3" style="padding:30px 36px;"><h3 style="font-size:30px;" data-edit>🚗 World model vs. VLA</h3><p style="font-size:24px;" data-edit>End-to-end output vs. rehearse-then-decide. The industry's 2026 answer is <b>convergence</b>: Li Auto MindVLA-o1 embeds a world model inside a VLA.</p></div>
+            </div>
+            <div class="reveal d4" style="background:var(--tint-red); border-radius:26px; padding:30px 40px;">
+                <b style="font-size:29px;" data-edit>🧪 Do video models really “get” physics? — empirical evidence (phyworld)</b>
+                <img src="assets/phyworld-ood.png" alt="phyworld: systematic deviation on out-of-distribution physics prediction" style="width:100%; max-height:280px; object-fit:contain; background:#fff; border-radius:16px; margin-top:18px; padding:8px;">
+                <p style="font-size:23px; color:var(--gray); margin-top:14px; line-height:1.5;" data-edit>In-distribution (beige zone) predictions track physical law; <b style="color:#C5221F;">out of distribution they drift systematically</b> — pattern matching more than mastered laws · Source: phyworld.github.io</p>
+            </div>
+        </div>
+    </div>
+    <div class="pagefoot"><span>WORLD MODELS · TECHTALK</span><span>21 / 24</span></div>
+</section>
+
+<!-- ════════════════ S22 前景 ════════════════ -->
+<section class="slide">
+    <div class="pad">
+        <div class="topbar"><div class="crumb"><div class="dots"><i></i><i></i><i></i><i></i></div></div><span class="sec">PART 4 · OUTLOOK</span></div>
+        <h2 class="slide-title reveal d1" data-edit>2026: <span class="u">“the year of world models”</span></h2>
+        <div class="body-flex">
+            <div style="display:flex; gap:56px; align-items:center;">
+                <div style="flex:1;">
+                    <ul class="points">
+                        <li class="reveal d2" data-edit><b>Capital has voted</b>: $1.23B for World Labs, a $1.03B seed for AMI Labs — the consensus: <span class="tb">after language, the next thing to scale is the world</span>.</li>
+                        <li class="reveal d3" data-edit><b>Converging with LLMs, not replacing them</b>: it adds “body and space” — the likely endgame is <b>an internal module of multimodal agents</b>.</li>
+                        <li class="reveal d4" data-edit><b>For us backend engineers</b>: simulation data pipelines, scenario-evaluation clusters, world-model-as-a-service — its <span class="tg">infrastructure</span> demands (GPU scheduling, massive video, real-time inference) are exactly our home turf.</li>
+                    </ul>
+                </div>
+                <!-- 三级台阶 -->
+                <div class="reveal-scale d3" style="width:600px;">
+                    <div style="display:flex; flex-direction:column; gap:18px; align-items:center;">
+                        <div style="width:62%; background:var(--tint-green); border:3px solid var(--g-green); border-radius:20px; padding:22px; text-align:center;"><b style="font-size:27px; color:#137333;">Far off · ③ Planning</b><div style="font-size:21px; color:var(--gray);">real robots and roads, long horizons</div></div>
+                        <div style="width:80%; background:var(--tint-blue); border:3px solid var(--g-blue); border-radius:20px; padding:22px; text-align:center;"><b style="font-size:27px; color:#1967D2;">Starting · ① Representation</b><div style="font-size:21px; color:var(--gray);">3D data + physically accurate structure</div></div>
+                        <div style="width:100%; background:var(--tint-yellow); border:3px solid var(--g-yellow); border-radius:20px; padding:22px; text-align:center;"><b style="font-size:27px; color:#B06000;">A business · ② Prediction only</b><div style="font-size:21px; color:var(--gray);">video / 3D generation, consumer products</div></div>
+                    </div>
+                    <div style="text-align:center; font-size:22px; color:#9aa0a6; margin-top:16px;">The three slots' maturity gap is the roadmap ↑</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="pagefoot"><span>WORLD MODELS · TECHTALK</span><span>22 / 24</span></div>
+</section>
+
+<!-- ════════════════ S23 总结 ════════════════ -->
+<section class="slide">
+    <div class="pad">
+        <div class="topbar"><div class="crumb"><div class="dots"><i></i><i></i><i></i><i></i></div></div><span class="sec">TAKEAWAYS</span></div>
+        <h2 class="slide-title reveal d1" data-edit>Three lines to <span class="u">take home</span></h2>
+        <div class="body-flex">
+            <div style="display:flex; flex-direction:column; gap:24px; max-width:1560px;">
+                <div class="card tblue reveal d2" style="padding:30px 46px;"><h3 style="font-size:33px;" data-edit><b style="color:var(--g-blue);">1</b> · The triad: Representation + Prediction + Planning</h3><p style="font-size:25px;" data-edit>A world model isn't a particular network but three things fused: <b>① Representation</b> (what's there, where), <b>② Prediction</b> (what happens if I act), <b>③ Planning</b> (so what should I do). Miss a slot and it's only a component — most debates are people talking about different slots.</p></div>
+                <div class="card tyellow reveal d3" style="padding:30px 46px;"><h3 style="font-size:33px;" data-edit><b style="color:#B06000;">2</b> · Video / 3D generation is only slot ② — a part, not the whole</h3><p style="font-size:25px;" data-edit>Most mature, most viral — but optimized for <b>visual plausibility, not physical accuracy</b>: it can't design a building or train a robot. The real hub is slot ① — build geometry and physics, then project pixels down for humans and actions up for agents.</p></div>
+                <div class="card tgreen reveal d4" style="padding:30px 46px;"><h3 style="font-size:33px;" data-edit><b style="color:#137333;">3</b> · The endpoint is agent decisions — and boundaries are collapsing</h3><p style="font-size:25px;" data-edit>The root of the value: <b>failing in simulation is free</b>. Video predictors now take action conditioning, Marble outputs splats plus collision meshes, Genie 3 × SIMA 2 moves agents into generated worlds — the endgame is <b>one unified world model switching outputs on demand</b>.</p></div>
+            </div>
+        </div>
+    </div>
+    <div class="pagefoot"><span>WORLD MODELS · TECHTALK</span><span>23 / 24</span></div>
+</section>
+
+<!-- ════════════════ S24 Q&A / 参考 ════════════════ -->
+<section class="slide">
+    <div class="corner-deco" style="right:0; bottom:0; width:700px; height:500px;">
+        <div class="reveal-scale d3" style="position:absolute; right:-160px; bottom:-160px; width:480px; height:480px; border-radius:50%; background:var(--tint-blue);"></div>
+        <div class="reveal-scale d4" style="position:absolute; right:300px; bottom:40px; width:150px; height:150px; border-radius:40px; background:var(--g-yellow); transform:rotate(12deg);"></div>
+        <div class="reveal-scale d5" style="position:absolute; right:170px; bottom:230px; width:110px; height:110px; border-radius:50%; background:var(--g-green);"></div>
+    </div>
+    <div class="pad">
+        <div class="topbar"><div class="crumb"><div class="dots"><i></i><i></i><i></i><i></i></div></div><span class="sec">Q&amp;A</span></div>
+        <div class="body-flex">
+            <h1 class="reveal d1" style="font-size:150px; font-weight:900;" data-edit>Thanks — let's <b style="color:var(--g-blue);">t</b><b style="color:var(--g-red);">a</b><b style="color:var(--g-yellow);">l</b><b style="color:var(--g-green);">k</b> 🙌</h1>
+            <div class="reveal d2" style="margin-top:70px; max-width:1100px;">
+                <b style="font-size:28px; color:var(--gray);">References &amp; further reading</b>
+                <p style="font-size:23px; color:var(--gray); line-height:1.9; margin-top:16px;" data-edit>
+                    Ha &amp; Schmidhuber, “World Models” (2018) · DreamerV3 (Nature 2025) · DeepMind Genie 3 / SIMA 2 blogs ·
+                    Meta V-JEPA 2 blog · World Labs blog (world-model taxonomy) · Wayve GAIA-3 · NVIDIA Cosmos ·
+                    phyworld.github.io (empirical physics tests) · the GuiGu101 podcast “A Complete Guide to World Models” (Bilibili BV11LPWzNEkm, three-layer framing) · Awesome-World-Model (paper list)
+                </p>
+                <p style="font-size:21px; color:#9aa0a6; margin-top:14px;" data-edit>Suggested live clips: Genie 3 official demo (DeepMind blog) · V-JEPA 2 zero-shot robot grasping (Meta blog) · Marble 3D worlds (worldlabs.ai)</p>
+            </div>
+        </div>
+    </div>
+    <div class="pagefoot"><span>WORLD MODELS · TECHTALK</span><span>24 / 24</span></div>
+</section>
+
+</main>
+</div>
+
+<!-- 舞台外的演示控制条 -->
+<nav class="deck-controls" aria-label="Slide controls">
+    <button id="navPrev" title="Previous slide">←</button>
+    <span id="pageNum">1 / 24</span>
+    <button id="navNext" title="Next slide">→</button>
+</nav>
+
+<!-- 行内编辑入口 -->
+<div class="edit-hotzone" title="Edit mode"></div>
+<button class="edit-toggle" id="editToggle" title="Edit mode (E)">✏️</button>
+<div class="edit-toolbar" id="editToolbar">
+    <button id="editSave">💾 Export HTML</button>
+    <button id="editRestore">↺ Restore original</button>
+    <button id="editExit">✕ Exit editing</button>
+</div>
+
+<script>
+/* ===========================================
+   幻灯片控制器：缩放 + 键盘/滚轮/触摸导航
+   =========================================== */
+class SlidePresentation {
+    constructor() {
+        this.slides = document.querySelectorAll('.slide');
+        this.cur = 0;
+        this.stage = document.getElementById('deckStage');
+        // 页脚页码自动编号（插页/删页无需手改）
+        this.slides.forEach((s, i) => {
+            const f = s.querySelector('.pagefoot span:last-child');
+            if (f) f.textContent = String(i + 1).padStart(2, '0') + ' / ' + this.slides.length;
+        });
+        this.setupScale();
+        this.setupNav();
+        const fromHash = parseInt(location.hash.slice(1), 10);
+        this.show(isNaN(fromHash) ? 0 : fromHash - 1);
+    }
+    setupScale() {
+        const scale = () => {
+            const f = Math.min(innerWidth / 1920, innerHeight / 1080);
+            const x = (innerWidth - 1920 * f) / 2, y = (innerHeight - 1080 * f) / 2;
+            this.stage.style.transform = `translate(${x}px, ${y}px) scale(${f})`;
+        };
+        scale();
+        addEventListener('resize', scale);
+    }
+    setupNav() {
+        addEventListener('keydown', (e) => {
+            if (document.body.classList.contains('editing') && e.target.isContentEditable) return;
+            if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); this.show(this.cur + 1); }
+            if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); this.show(this.cur - 1); }
+            if (e.key === 'Home') this.show(0);
+            if (e.key === 'End') this.show(this.slides.length - 1);
+        });
+        // 滚轮翻页（节流，避免触控板一次滚多页）
+        let wheelLock = 0;
+        addEventListener('wheel', (e) => {
+            const now = Date.now();
+            if (now - wheelLock < 650 || Math.abs(e.deltaY) < 24) return;
+            wheelLock = now;
+            this.show(this.cur + (e.deltaY > 0 ? 1 : -1));
+        }, { passive: true });
+        // 触摸滑动
+        let tx = 0;
+        addEventListener('touchstart', (e) => { tx = e.touches[0].clientX; }, { passive: true });
+        addEventListener('touchend', (e) => {
+            const dx = e.changedTouches[0].clientX - tx;
+            if (Math.abs(dx) > 60) this.show(this.cur + (dx < 0 ? 1 : -1));
+        }, { passive: true });
+        document.getElementById('navPrev').onclick = () => this.show(this.cur - 1);
+        document.getElementById('navNext').onclick = () => this.show(this.cur + 1);
+    }
+    show(i) {
+        this.cur = Math.max(0, Math.min(i, this.slides.length - 1));
+        this.slides.forEach((s, k) => {
+            s.classList.toggle('active', k === this.cur);
+            s.classList.toggle('visible', k === this.cur);
+        });
+        document.getElementById('pageNum').textContent = (this.cur + 1) + ' / ' + this.slides.length;
+        document.getElementById('progressbar').style.width = ((this.cur + 1) / this.slides.length * 100) + '%';
+        location.hash = this.cur + 1;
+    }
+}
+const deck = new SlidePresentation();
+
+/* ===========================================
+   行内编辑：热区 + E 键，contenteditable + localStorage
+   =========================================== */
+const editor = {
+    isActive: false,
+    KEY: 'wm-slides-en-edits',
+    toggleEditMode() {
+        this.isActive = !this.isActive;
+        document.body.classList.toggle('editing', this.isActive);
+        document.getElementById('editToggle').classList.toggle('active', this.isActive);
+        document.getElementById('editToolbar').classList.toggle('active', this.isActive);
+        document.querySelectorAll('[data-edit]').forEach(el => {
+            el.contentEditable = this.isActive ? 'true' : 'false';
+        });
+        if (!this.isActive) this.persist();
+    },
+    persist() {
+        const data = {};
+        document.querySelectorAll('[data-edit]').forEach((el, i) => { data[i] = el.innerHTML; });
+        try { localStorage.setItem(this.KEY, JSON.stringify(data)); } catch (e) {}
+    },
+    restoreSaved() {
+        try {
+            const data = JSON.parse(localStorage.getItem(this.KEY) || 'null');
+            if (!data) return;
+            document.querySelectorAll('[data-edit]').forEach((el, i) => {
+                if (data[i] !== undefined) el.innerHTML = data[i];
+            });
+        } catch (e) {}
+    },
+    resetOriginal() {
+        localStorage.removeItem(this.KEY);
+        location.reload();
+    },
+    exportFile() {
+        this.persist();
+        const clone = document.documentElement.cloneNode(true);
+        clone.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
+        clone.querySelector('body').classList.remove('editing');
+        const blob = new Blob(['<!DOCTYPE html>\n' + clone.outerHTML], { type: 'text/html' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'world-models-slides-edited.html';
+        a.click();
+    }
+};
+editor.restoreSaved();
+document.addEventListener('input', (e) => { if (e.target.closest('[data-edit]')) editor.persist(); });
+
+const hotzone = document.querySelector('.edit-hotzone');
+const editToggle = document.getElementById('editToggle');
+let hideTimeout = null;
+hotzone.addEventListener('mouseenter', () => { clearTimeout(hideTimeout); editToggle.classList.add('show'); });
+hotzone.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+editToggle.addEventListener('mouseenter', () => clearTimeout(hideTimeout));
+editToggle.addEventListener('mouseleave', () => { hideTimeout = setTimeout(() => { if (!editor.isActive) editToggle.classList.remove('show'); }, 400); });
+editToggle.addEventListener('click', () => editor.toggleEditMode());
+hotzone.addEventListener('click', () => editor.toggleEditMode());
+document.addEventListener('keydown', (e) => {
+    if ((e.key === 'e' || e.key === 'E') && !e.target.isContentEditable) editor.toggleEditMode();
+    if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); editor.exportFile(); }
+});
+document.getElementById('editSave').onclick = () => editor.exportFile();
+document.getElementById('editRestore').onclick = () => editor.resetOriginal();
+document.getElementById('editExit').onclick = () => editor.toggleEditMode();
+
+/* ===========================================
+   Demo 1：误差累积（弹球，谷歌配色）
+   =========================================== */
+(function () {
+    const cv = document.getElementById('cv1');
+    const ctx = cv.getContext('2d');
+    const W = cv.width, H = cv.height, R = 20, G = 0.3;
+    let real, pred, steps, paused = false, trailR = [], trailP = [];
+    let noisePermil = 3;
+    let seed = 7;
+    function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+    function reset() {
+        const vx = 4.4 + rnd() * 3, vy = -(3 + rnd() * 2.6);
+        real = { x: 140, y: 190, vx, vy };
+        pred = { x: 140, y: 190, vx, vy };
+        steps = 0; trailR = []; trailP = [];
+    }
+    function stepBody(b, noise) {
+        b.vy += G;
+        if (noise > 0) { // 世界模型的单步预测误差（随机游走式累积）
+            b.vx += (rnd() - 0.5) * noise * 8;
+            b.vy += (rnd() - 0.5) * noise * 8;
+        }
+        b.x += b.vx; b.y += b.vy;
+        if (b.x < R) { b.x = R; b.vx = -b.vx * 0.99; }
+        if (b.x > W - R) { b.x = W - R; b.vx = -b.vx * 0.99; }
+        if (b.y > H - R) { b.y = H - R; b.vy = -b.vy * 0.97; b.vx *= 0.995; }
+        if (b.y < R) { b.y = R; b.vy = -b.vy; }
+    }
+    function draw() {
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = '#f1f3f4'; ctx.lineWidth = 2;
+        for (let x = 0; x < W; x += 60) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+        for (let y = 0; y < H; y += 60) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+        function trail(t, color) {
+            ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.beginPath();
+            t.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+            ctx.stroke();
+        }
+        trail(trailR, 'rgba(52,168,83,.45)');
+        trail(trailP, 'rgba(234,67,53,.45)');
+        ctx.strokeStyle = 'rgba(251,188,5,.8)'; ctx.setLineDash([8, 8]); ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(real.x, real.y); ctx.lineTo(pred.x, pred.y); ctx.stroke();
+        ctx.setLineDash([]);
+        function ball(b, color, label, below) {
+            ctx.fillStyle = color; ctx.beginPath(); ctx.arc(b.x, b.y, R, 0, 7); ctx.fill();
+            ctx.fillStyle = '#5f6368'; ctx.font = '600 21px Outfit, "Noto Sans SC"'; ctx.textAlign = 'center';
+            ctx.fillText(label, b.x, below ? b.y + R + 30 : b.y - R - 14);
+        }
+        ball(real, '#34A853', 'Real', false);
+        ball(pred, '#EA4335', 'Predicted', true);
+        ctx.textAlign = 'left'; ctx.font = '600 22px Outfit, "Noto Sans SC"';
+        ctx.fillStyle = '#34A853'; ctx.fillText('● Real physics', 26, 40);
+        ctx.fillStyle = '#EA4335'; ctx.fillText('● World model\'s autoregressive prediction', 230, 40);
+    }
+    function tick() {
+        if (!paused && document.getElementById('cv1').closest('.slide').classList.contains('visible')) {
+            stepBody(real, 0);
+            stepBody(pred, noisePermil / 1000);
+            steps++;
+            trailR.push([real.x, real.y]); trailP.push([pred.x, pred.y]);
+            if (trailR.length > 280) { trailR.shift(); trailP.shift(); }
+            const d = Math.hypot(real.x - pred.x, real.y - pred.y);
+            document.getElementById('stat1').innerHTML =
+                'Predicted <b>' + steps + '</b> steps · drift <b style="color:' +
+                (d > 90 ? '#EA4335' : '#202124') + '">' + d.toFixed(0) + '</b> px' +
+                (d > 90 ? ' — prediction has “flown off” 🫠' : '');
+            draw();
+        }
+        requestAnimationFrame(tick);
+    }
+    document.getElementById('noise1').oninput = function () {
+        noisePermil = +this.value;
+        document.getElementById('noiseVal1').textContent = noisePermil + '‰';
+    };
+    document.getElementById('btnReset1').onclick = reset;
+    document.getElementById('btnPause1').onclick = function () {
+        paused = !paused; this.textContent = paused ? 'Resume' : 'Pause';
+    };
+    reset(); draw(); tick();
+})();
+
+/* ===========================================
+   Demo 2：脑内规划（网格世界，谷歌配色）
+   =========================================== */
+(function () {
+    const cv = document.getElementById('cv2');
+    const ctx = cv.getContext('2d');
+    const COLS = 14, ROWS = 8, CS = 76;
+    const OX = (cv.width - COLS * CS) / 2, OY = (cv.height - ROWS * CS) / 2;
+    let seed = 42;
+    function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+    // realWalls = 真实世界；known = 智能体脑内那张（不完整的）地图
+    let realWalls, known, start, goal, agentPos;
+    let plannedPath = null, walkedPath = [], surprises = [], replans = 0, bumps = 0, animating = false, done = false;
+
+    // 在给定地图上从 from 找到 goal 的最短路（智能体只用 known 规划；bfs(realWalls) 仅用于保证关卡有解）
+    function bfs(mapSet, from) {
+        from = from || start;
+        const blockedIn = (x, y) => x < 0 || y < 0 || x >= COLS || y >= ROWS || mapSet.has(x + ',' + y);
+        const prev = new Map(); const q = [from]; prev.set(from.x + ',' + from.y, null);
+        while (q.length) {
+            const p = q.shift();
+            if (p.x === goal.x && p.y === goal.y) {
+                const path = []; let k = goal.x + ',' + goal.y;
+                while (k) { const [x, y] = k.split(',').map(Number); path.unshift({ x, y }); k = prev.get(k); }
+                return path;
+            }
+            for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                const nx = p.x + dx, ny = p.y + dy, key = nx + ',' + ny;
+                if (!blockedIn(nx, ny) && !prev.has(key)) { prev.set(key, p.x + ',' + p.y); q.push({ x: nx, y: ny }); }
+            }
+        }
+        return null;
+    }
+    function genMap() {
+        do {
+            realWalls = new Set();
+            start = { x: 0, y: ROWS - 1 }; goal = { x: COLS - 1, y: 0 };
+            for (let i = 0; i < 30; i++) {
+                const x = Math.floor(rnd() * COLS), y = Math.floor(rnd() * ROWS);
+                if ((x === start.x && y === start.y) || (x === goal.x && y === goal.y)) continue;
+                realWalls.add(x + ',' + y);
+            }
+        } while (!bfs(realWalls));
+        // 脑内地图只装真实障碍的一部分（约 45%）—— 这就是 sim-to-real gap
+        known = new Set();
+        realWalls.forEach(w => { if (rnd() < 0.45) known.add(w); });
+        agentPos = { ...start };
+        plannedPath = null; walkedPath = []; surprises = [];
+        replans = 0; bumps = 0; done = false;
+        updateStat(); draw();
+    }
+    function cell(x, y) { return [OX + x * CS, OY + y * CS]; }
+    function drawPath(path, color, width, dash) {
+        ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []);
+        ctx.beginPath();
+        path.forEach((p, i) => {
+            const [px, py] = cell(p.x, p.y);
+            i ? ctx.lineTo(px + CS / 2, py + CS / 2) : ctx.moveTo(px + CS / 2, py + CS / 2);
+        });
+        ctx.stroke(); ctx.setLineDash([]);
+    }
+    function draw() {
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
+        for (let x = 0; x < COLS; x++) for (let y = 0; y < ROWS; y++) {
+            const [px, py] = cell(x, y), k = x + ',' + y;
+            if (known.has(k)) {                       // 脑内已有：实心深灰
+                ctx.fillStyle = '#9aa0a6';
+                ctx.fillRect(px + 2, py + 2, CS - 4, CS - 4);
+            } else if (realWalls.has(k)) {            // 真实存在但脑内没有：虚线框（模型的盲区）
+                ctx.fillStyle = '#f8f9fa';
+                ctx.fillRect(px + 2, py + 2, CS - 4, CS - 4);
+                ctx.strokeStyle = '#EA4335'; ctx.lineWidth = 3; ctx.setLineDash([6, 6]);
+                ctx.strokeRect(px + 5, py + 5, CS - 10, CS - 10); ctx.setLineDash([]);
+            } else {
+                ctx.fillStyle = '#f8f9fa';
+                ctx.fillRect(px + 2, py + 2, CS - 4, CS - 4);
+            }
+        }
+        if (plannedPath) drawPath(plannedPath, 'rgba(66,133,244,.45)', 5, [9, 7]);  // 想象的路线
+        walkedPath.forEach(seg => { if (seg.length > 1) drawPath(seg, '#34A853', 7); });  // 真实走过的（分段）
+        // 撞墙点：红叉
+        surprises.forEach(s => {
+            const [sx, sy] = cell(s.x, s.y);
+            ctx.strokeStyle = '#EA4335'; ctx.lineWidth = 7;
+            const m = CS * 0.28;
+            ctx.beginPath();
+            ctx.moveTo(sx + m, sy + m); ctx.lineTo(sx + CS - m, sy + CS - m);
+            ctx.moveTo(sx + CS - m, sy + m); ctx.lineTo(sx + m, sy + CS - m);
+            ctx.stroke();
+        });
+        const [gx, gy] = cell(goal.x, goal.y);
+        ctx.fillStyle = '#FBBC05';
+        ctx.beginPath(); ctx.arc(gx + CS / 2, gy + CS / 2, CS * 0.36, 0, 7); ctx.fill();
+        const [ax, ay] = cell(agentPos.x, agentPos.y);
+        ctx.fillStyle = '#4285F4';
+        ctx.beginPath(); ctx.arc(ax + CS / 2, ay + CS / 2, CS * 0.36, 0, 7); ctx.fill();
+        ctx.font = CS * 0.5 + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('🚩', gx + CS / 2, gy + CS / 2 + 2);
+        ctx.fillText('🤖', ax + CS / 2, ay + CS / 2 + 2);
+        // 图例
+        ctx.font = '600 19px Outfit, Noto Sans SC, sans-serif'; ctx.textAlign = 'left';
+        ctx.fillStyle = '#5f6368'; ctx.fillText('■ Known walls', 14, 20);
+        ctx.fillStyle = '#EA4335'; ctx.fillText('⬚ Blind spot (wall not in map)', 200, 20);
+        ctx.fillStyle = '#4285F4'; ctx.fillText('┅ Imagined route', 500, 20);
+        ctx.fillStyle = '#137333'; ctx.fillText('━ Actually walked', 690, 20);
+    }
+    function updateStat() {
+        document.getElementById('stat2').innerHTML =
+            'Replanned in imagination: <b>' + replans + '</b><br>Wall hits in reality: <b style="color:#C5221F">' + bumps + '</b>'
+            + (done ? '<br><b style="color:#137333">✓ Reached the goal</b>' : '');
+    }
+    // 循环：用脑内地图规划 → 照着走 → 撞上盲区就修正模型 → 重新规划
+    function plan() {
+        if (animating || done) return;
+        animating = true;
+        agentPos = { ...start }; walkedPath = [[{ ...start }]]; surprises = [];
+        replans = 0; bumps = 0;
+
+        (function cycle() {
+            plannedPath = bfs(known, agentPos);   // 从当前位置，在「想象」里算一条路
+            replans++; updateStat(); draw();
+            if (!plannedPath) { animating = false; return; }
+            let k = 0;
+
+            setTimeout(function step() {
+                if (k + 1 >= plannedPath.length) {   // 走完了
+                    done = true; updateStat(); draw(); animating = false; return;
+                }
+                const nxt = plannedPath[k + 1];
+                if (realWalls.has(nxt.x + ',' + nxt.y)) {
+                    // 现实打脸：脑内以为能过，实际是墙 → 记下来，修正模型，重新规划
+                    bumps++;
+                    surprises.push({ ...nxt });
+                    known.add(nxt.x + ',' + nxt.y);
+                    walkedPath.push([{ ...agentPos }]);   // 从当前位置另起一段，避免连出跨图斜线
+                    updateStat(); draw();
+                    setTimeout(cycle, 620);
+                    return;
+                }
+                agentPos = nxt; walkedPath[walkedPath.length - 1].push({ ...nxt }); k++;
+                draw();
+                setTimeout(step, 130);
+            }, 520);
+        })();
+    }
+    document.getElementById('btnPlan2').onclick = plan;
+    document.getElementById('btnReset2').onclick = () => { if (!animating) genMap(); };
+    genMap();
+})();
+</script>
+</body>
+</html>

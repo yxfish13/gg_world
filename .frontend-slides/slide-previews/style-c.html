@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Style C</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700;900&family=Space+Mono:wght@400;700&display=swap">
+<style>
+:root{
+  --ink:#060a12; --ink2:#0a1120; --line:rgba(120,220,255,.14);
+  --cyan:#39e6d0; --lime:#c6f24e; --blue:#4d8dff; --paper:#e9f2ff; --dim:#5f7a92;
+  --disp:'Chakra Petch','Noto Sans SC',sans-serif; --cjk:'Noto Sans SC',sans-serif; --mono:'Space Mono',monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#000}
+.deck-viewport{position:fixed;inset:0;overflow:hidden;background:#000}
+.deck-stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;
+  background:radial-gradient(1200px 800px at 22% 15%,#12233f 0%,transparent 55%),
+             radial-gradient(1000px 700px at 90% 90%,#0c2b2a 0%,transparent 55%),var(--ink);
+  color:var(--paper);font-family:var(--cjk)}
+#field{position:absolute;inset:0}
+/* HUD 边框角标 */
+.hud{position:absolute;inset:46px;border:1px solid var(--line);pointer-events:none}
+.corner{position:absolute;width:22px;height:22px;border:2px solid var(--cyan)}
+.c-tl{left:-1px;top:-1px;border-right:0;border-bottom:0}
+.c-tr{right:-1px;top:-1px;border-left:0;border-bottom:0}
+.c-bl{left:-1px;bottom:-1px;border-right:0;border-top:0}
+.c-br{right:-1px;bottom:-1px;border-left:0;border-top:0}
+.hud-mono{position:absolute;font-family:var(--mono);font-size:17px;color:var(--dim);letter-spacing:.03em}
+.m-tl{left:0;top:-30px} .m-tr{right:0;top:-30px} .m-bl{left:0;bottom:-30px} .m-br{right:0;bottom:-30px;color:var(--cyan)}
+/* 内容 */
+.wrap{position:absolute;left:150px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;max-width:1300px}
+.badge{display:inline-flex;align-items:center;gap:12px;font-family:var(--mono);font-size:20px;color:var(--cyan);
+  letter-spacing:.1em;margin-bottom:34px}
+.badge::before{content:"";width:40px;height:2px;background:var(--cyan)}
+h1{font-family:var(--disp);font-weight:700;font-size:172px;line-height:.98;letter-spacing:.01em}
+h1 .g{background:linear-gradient(100deg,var(--cyan),var(--blue) 60%,var(--lime));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.en{font-family:var(--mono);font-weight:700;font-size:40px;color:var(--dim);letter-spacing:.32em;margin:20px 0 40px;text-transform:uppercase}
+.sub{font-size:29px;color:#b9cee0;line-height:1.55;max-width:1040px;font-weight:400}
+.eq{margin-top:44px;font-family:var(--mono);font-size:26px;color:var(--paper);
+  border:1px solid var(--line);border-left:3px solid var(--lime);padding:20px 28px;display:inline-block;background:rgba(120,220,255,.04)}
+.eq b{color:var(--cyan)} .eq i{color:var(--lime);font-style:normal}
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+  <main class="deck-stage" id="stage">
+    <canvas id="field"></canvas>
+    <div class="hud">
+      <div class="corner c-tl"></div><div class="corner c-tr"></div>
+      <div class="corner c-bl"></div><div class="corner c-br"></div>
+      <div class="hud-mono m-tl">WORLD-MODEL // LATENT FIELD</div>
+      <div class="hud-mono m-tr">STATE z ∈ ℝⁿ</div>
+      <div class="hud-mono m-bl">内部技术分享 · 2026</div>
+      <div class="hud-mono m-br">SIM ▸ RUNNING</div>
+    </div>
+    <div class="wrap">
+      <div class="badge">面向后端工程师 · 从 LLM 到世界模型</div>
+      <h1>世界<span class="g">模型</span></h1>
+      <div class="en">World Models</div>
+      <div class="sub">给 AI 装一个可运行的「环境内部副本」——它预测世界如何随行动演化，从而学会想象与规划。</div>
+      <div class="eq">下一状态 <b>s′</b> = f ( 当前状态 <b>s</b> , 动作 <i>a</i> )</div>
+    </div>
+  </main>
+</div>
+<script>
+const st=document.getElementById('stage');
+function fit(){const f=Math.min(innerWidth/1920,innerHeight/1080);
+  st.style.transform=`translate(${(innerWidth-1920*f)/2}px,${(innerHeight-1080*f)/2}px) scale(${f})`}
+addEventListener('resize',fit);fit();
+/* 潜空间流形：漂移粒子 + 近邻连线 */
+const cv=document.getElementById('field'),ctx=cv.getContext('2d');cv.width=1920;cv.height=1080;
+const N=90,ps=[...Array(N)].map(()=>({x:Math.random()*1920,y:Math.random()*1080,
+  vx:(Math.random()-.5)*.5,vy:(Math.random()-.5)*.5}));
+function loop(){
+  ctx.clearRect(0,0,1920,1080);
+  for(const p of ps){p.x+=p.vx;p.y+=p.vy;if(p.x<0||p.x>1920)p.vx*=-1;if(p.y<0||p.y>1080)p.vy*=-1;}
+  for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){
+    const a=ps[i],b=ps[j],d=Math.hypot(a.x-b.x,a.y-b.y);
+    if(d<170){ctx.strokeStyle='rgba(57,230,208,'+(0.14*(1-d/170))+')';ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
+  }
+  for(const p of ps){ctx.fillStyle='rgba(120,220,255,.5)';ctx.beginPath();ctx.arc(p.x,p.y,2,0,7);ctx.fill();}
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
